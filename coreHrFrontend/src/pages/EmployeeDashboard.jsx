@@ -1,9 +1,49 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "../styles/EmployeeDashboard.css";
 
 const PAGE_SIZE = 5;
 
-/* ---------- Inline Stroke Icons (no extra packages) ---------- */
+const EXPENSE_CATEGORIES = [
+  "Travel & Commute",
+  "Software & Subscriptions",
+  "Hardware & Accessories",
+  "Meals & Team",
+  "Other",
+];
+
+const RESIGNATION_REASONS = [
+  "Better Opportunity",
+  "Career Growth",
+  "Higher Education",
+  "Relocation",
+  "Compensation",
+  "Work-Life Balance",
+  "Personal Reasons",
+  "Other",
+];
+
+const ACTIVE_RESIGNATION_STATUSES = [
+  "PENDING_MANAGER",
+  "MANAGER_APPROVED",
+  "NOTICE_PERIOD",
+];
+
+const WITHDRAWABLE_STATUSES = ["PENDING_MANAGER", "MANAGER_APPROVED"];
+
+const TOP_MODE_TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "dashboard", label: "Dashboard" },
+  { id: "payslips", label: "Payslips" },
+];
+
+const INNER_TABS = [
+  { id: "leave", label: "Leave" },
+  { id: "expenses", label: "Expenses" },
+  { id: "checklist", label: "Checklist" },
+  { id: "profile", label: "Profile" },
+];
+
+/* ---------- Inline Stroke Icons ---------- */
 const Icons = {
   Logo: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
@@ -20,7 +60,7 @@ const Icons = {
       <line x1="3" y1="18" x2="21" y2="18" />
     </svg>
   ),
-  Dashboard: () => (
+  Overview: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="3" width="7" height="7" rx="1.5" />
       <rect x="14" y="3" width="7" height="7" rx="1.5" />
@@ -53,12 +93,6 @@ const Icons = {
       <line x1="18" y1="10" x2="18" y2="21" />
     </svg>
   ),
-  Checklist: () => (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <polyline points="8 12 11 15 16 9" />
-    </svg>
-  ),
   Profile: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="8" r="4" />
@@ -85,13 +119,6 @@ const Icons = {
       <line x1="1" y1="1" x2="23" y2="23" />
     </svg>
   ),
-  Warning: () => (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  ),
   Info: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="10" />
@@ -105,45 +132,34 @@ const Icons = {
       <polyline points="9 12 11 14 15 10" />
     </svg>
   ),
+  Sun: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </svg>
+  ),
+  Heart: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+    </svg>
+  ),
+  Leaf: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+      <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+    </svg>
+  ),
 };
 
 const NAV_ITEMS = [
-  { id: "dashboard", label: "Dashboard", Icon: Icons.Dashboard },
-  { id: "leaves", label: "My Leaves", Icon: Icons.Calendar },
-  { id: "expenses", label: "My Expenses", Icon: Icons.Receipt },
+  { id: "overview", label: "Overview", Icon: Icons.Overview },
+  { id: "leave", label: "Leave", Icon: Icons.Calendar },
+  { id: "expenses", label: "Expenses", Icon: Icons.Receipt },
   { id: "payslips", label: "Payslips", Icon: Icons.Payslip },
-  { id: "checklist", label: "Checklist", Icon: Icons.Checklist },
   { id: "profile", label: "Profile", Icon: Icons.Profile },
 ];
 
-const EXPENSE_CATEGORIES = [
-  "Travel & Commute",
-  "Software & Subscriptions",
-  "Hardware & Accessories",
-  "Meals & Team",
-  "Other",
-];
-
-const RESIGNATION_REASONS = [
-  "Better Opportunity",
-  "Career Growth",
-  "Higher Education",
-  "Relocation",
-  "Compensation",
-  "Work-Life Balance",
-  "Personal Reasons",
-  "Other",
-];
-
-const ACTIVE_RESIGNATION_STATUSES = [
-  "PENDING_MANAGER",
-  "MANAGER_APPROVED",
-  "NOTICE_PERIOD",
-];
-
-const WITHDRAWABLE_STATUSES = ["PENDING_MANAGER", "MANAGER_APPROVED"];
-
-/* ---------- Date, Formatting & Pagination Helpers ---------- */
+/* ---------- Helpers ---------- */
 const getInitials = (name) => {
   if (!name || !String(name).trim()) return "—";
   return String(name)
@@ -223,14 +239,12 @@ const formatLeaveRange = (startIso, endIso) => {
   if (!e || String(startIso).split("T")[0] === String(endIso).split("T")[0]) {
     return formatShortDate(startIso);
   }
-
-  const sMonthDay = s.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const eMonthDay = e.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-
+  const sMD = s.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const eMD = e.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   if (s.getFullYear() === e.getFullYear()) {
-    return `${sMonthDay} – ${eMonthDay}, ${e.getFullYear()}`;
+    return `${sMD} – ${eMD}, ${e.getFullYear()}`;
   }
-  return `${sMonthDay}, ${s.getFullYear()} – ${eMonthDay}, ${e.getFullYear()}`;
+  return `${sMD}, ${s.getFullYear()} – ${eMD}, ${e.getFullYear()}`;
 };
 
 const formatCurrency = (amount) => {
@@ -255,16 +269,10 @@ const getDaysInclusive = (startIso, endIso) => {
 
 const getStatusBadgeClass = (status) => {
   const normalized = String(status || "").toUpperCase();
-  if (
-    ["HR_APPROVED", "APPROVED", "REIMBURSED", "FINALIZED", "COMPLETED", "ACTIVE"].includes(
-      normalized
-    )
-  ) {
+  if (["HR_APPROVED", "APPROVED", "REIMBURSED", "FINALIZED", "COMPLETED", "ACTIVE"].includes(normalized)) {
     return "badge-success";
   }
-  if (
-    ["PENDING", "PENDING_MANAGER", "SUBMITTED", "QUEUED", "PROCESSING"].includes(normalized)
-  ) {
+  if (["PENDING", "PENDING_MANAGER", "SUBMITTED", "PROCESSING"].includes(normalized)) {
     return "badge-warning";
   }
   if (["MANAGER_APPROVED", "NOTICE_PERIOD", "RESIGNATION_PENDING"].includes(normalized)) {
@@ -276,10 +284,12 @@ const getStatusBadgeClass = (status) => {
   return "badge-neutral";
 };
 
-const getLeaveFillClass = (code) => {
-  if (code === "CL") return "leave-fill--casual";
-  if (code === "SL") return "leave-fill--sick";
-  return "leave-fill--earned";
+const getLeaveIconConfig = (code) => {
+  const c = String(code || "").toUpperCase();
+  if (c === "CL") return { tileClass: "emp-icon-tile--cl", Icon: Icons.Sun };
+  if (c === "SL") return { tileClass: "emp-icon-tile--sl", Icon: Icons.Heart };
+  if (c === "EL" || c === "AL") return { tileClass: "emp-icon-tile--el", Icon: Icons.Leaf };
+  return { tileClass: "emp-icon-tile--other", Icon: Icons.Calendar };
 };
 
 const paginateRows = (rows, requestedPage, pageSize = PAGE_SIZE) => {
@@ -328,6 +338,13 @@ const Pagination = ({ page, totalPages, start, end, total, onPageChange }) => {
   );
 };
 
+const extractContactProfile = (emp) => ({
+  phone: emp?.phone || "",
+  location: emp?.location || "",
+  emergency_contact_name: emp?.emergency_contact_name || "",
+  emergency_contact_phone: emp?.emergency_contact_phone || "",
+});
+
 const createInitialResignForm = (todayIso) => ({
   resignation_date: todayIso,
   requested_lwd: "",
@@ -335,13 +352,6 @@ const createInitialResignForm = (todayIso) => ({
   comments: "",
   handover_notes: "",
   confirmed: false,
-});
-
-const extractContactProfile = (emp) => ({
-  phone: emp?.phone || "",
-  location: emp?.location || "",
-  emergency_contact_name: emp?.emergency_contact_name || "",
-  emergency_contact_phone: emp?.emergency_contact_phone || "",
 });
 
 /* ---------- Component ---------- */
@@ -358,64 +368,66 @@ const EmployeeDashboard = ({
   onUpdateProfile,
   onDownloadPayslip,
 }) => {
-  const safeData = data || {};
-  const employee = safeData.employee || {};
+  const safeData = useMemo(() => data || {}, [data]);
+  const employee = useMemo(() => safeData.employee || {}, [safeData]);
   const departmentName = employee.department?.department_name || "";
-  const manager = employee.manager || null;
-  const leaveBalances = Array.isArray(safeData.leaveBalances) ? safeData.leaveBalances : [];
-  const payslips = Array.isArray(safeData.payslips) ? safeData.payslips : [];
-  const checklist = Array.isArray(safeData.checklist) ? safeData.checklist : [];
-  const offboardingChecklist = Array.isArray(safeData.offboardingChecklist)
-    ? safeData.offboardingChecklist
-    : [];
-  const teamOverlapNotices = Array.isArray(safeData.teamOverlapNotices)
-    ? safeData.teamOverlapNotices
-    : [];
-
-  const latestPayslip = payslips[0] || null;
+  const reportingTo = employee.reporting_to || employee.manager || null;
   const displayName = employee.full_name?.trim() || "Employee";
   const firstName = employee.full_name?.trim()
     ? employee.full_name.trim().split(/\s+/)[0]
     : "";
   const todayIso = toLocalIsoDate();
 
-  const [activeRoute, setActiveRoute] = useState("dashboard");
-  const [scrollToResign, setScrollToResign] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false); // Desktop toggle
-  const [sidebarOpen, setSidebarOpen] = useState(false); // Mobile drawer
-  const [payVisible, setPayVisible] = useState(false);
-  // "leave" | "expense" | "resign" | "withdraw_resign" | "logout" | null
-  const [activeModal, setActiveModal] = useState(null);
+  const leaveBalances = useMemo(
+    () => (Array.isArray(safeData.leaveBalances) ? safeData.leaveBalances : []),
+    [safeData]
+  );
+  const payslips = useMemo(
+    () => (Array.isArray(safeData.payslips) ? safeData.payslips : []),
+    [safeData]
+  );
+  const checklist = useMemo(
+    () => (Array.isArray(safeData.checklist) ? safeData.checklist : []),
+    [safeData]
+  );
+  const offboardingChecklist = useMemo(
+    () =>
+      Array.isArray(safeData.offboardingChecklist)
+        ? safeData.offboardingChecklist
+        : [],
+    [safeData]
+  );
 
-  // Per-table pagination state (5 rows per page)
+  const [activeView, setActiveView] = useState("overview");
+  const [innerTab, setInnerTab] = useState("leave");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [payVisible, setPayVisible] = useState(false);
+
+  // Pagination state (5 rows per page)
   const [leavesPage, setLeavesPage] = useState(1);
   const [expensesPage, setExpensesPage] = useState(1);
   const [payslipsPage, setPayslipsPage] = useState(1);
   const [checklistPage, setChecklistPage] = useState(1);
   const [offboardingPage, setOffboardingPage] = useState(1);
 
-  // Local mirrors synced strictly from backend `data` prop
-  const [leaveRequests, setLeaveRequests] = useState(() =>
-    Array.isArray(safeData.leaveRequests) ? safeData.leaveRequests : []
-  );
-  const [expenseClaims, setExpenseClaims] = useState(() =>
-    Array.isArray(safeData.expenseClaims) ? safeData.expenseClaims : []
-  );
-  const [resignations, setResignations] = useState(() =>
-    Array.isArray(safeData.resignations) ? safeData.resignations : []
-  );
-  const [resignNotice, setResignNotice] = useState("");
+  // Modals: "leave" | "expense" | "resign" | "withdraw_resign" | "logout" | null
+  const [activeModal, setActiveModal] = useState(null);
 
-  // Editable self-service contact details on Profile page
-  const [contactProfile, setContactProfile] = useState(() =>
-    extractContactProfile(employee)
-  );
+  // Mutation deltas layered cleanly on top of backend `data` prop
+  const [createdLeaves, setCreatedLeaves] = useState([]);
+  const [createdExpenses, setCreatedExpenses] = useState([]);
+  const [createdResignations, setCreatedResignations] = useState([]);
+  const [resignationOverrides, setResignationOverrides] = useState({});
+  const [contactOverride, setContactOverride] = useState(null);
+
   const [isEditingContact, setIsEditingContact] = useState(false);
   const [contactForm, setContactForm] = useState(() =>
     extractContactProfile(employee)
   );
   const [contactError, setContactError] = useState("");
   const [contactSavedMsg, setContactSavedMsg] = useState("");
+  const [resignNotice, setResignNotice] = useState("");
 
   const [leaveForm, setLeaveForm] = useState({
     leave_type_id: "",
@@ -438,29 +450,8 @@ const EmployeeDashboard = ({
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    const nextData = data || {};
-    setLeaveRequests(Array.isArray(nextData.leaveRequests) ? nextData.leaveRequests : []);
-    setExpenseClaims(Array.isArray(nextData.expenseClaims) ? nextData.expenseClaims : []);
-    setResignations(Array.isArray(nextData.resignations) ? nextData.resignations : []);
-    const nextContact = extractContactProfile(nextData.employee);
-    setContactProfile(nextContact);
-    setContactForm(nextContact);
-  }, [data]);
-
-  useEffect(() => {
-    if (activeRoute === "profile" && scrollToResign) {
-      document
-        .getElementById("resignation-section")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      setScrollToResign(false);
-    }
-  }, [activeRoute, scrollToResign]);
-
-  useEffect(() => {
     const onResize = () => {
-      if (window.innerWidth > 900) {
-        setSidebarOpen(false);
-      }
+      if (window.innerWidth > 900) setSidebarOpen(false);
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -478,7 +469,35 @@ const EmployeeDashboard = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeModal, isSubmitting]);
 
-  /* Derived KPI, status & pagination slices */
+  const contactProfile = useMemo(
+    () => contactOverride || extractContactProfile(employee),
+    [contactOverride, employee]
+  );
+
+  const leaveRequests = useMemo(() => {
+    const base = Array.isArray(safeData.leaveRequests) ? safeData.leaveRequests : [];
+    const ids = new Set(createdLeaves.map((r) => r.id));
+    return [...createdLeaves, ...base.filter((r) => !ids.has(r.id))];
+  }, [createdLeaves, safeData]);
+
+  const expenseClaims = useMemo(() => {
+    const base = Array.isArray(safeData.expenseClaims) ? safeData.expenseClaims : [];
+    const ids = new Set(createdExpenses.map((r) => r.id));
+    return [...createdExpenses, ...base.filter((r) => !ids.has(r.id))];
+  }, [createdExpenses, safeData]);
+
+  const resignations = useMemo(() => {
+    const base = Array.isArray(safeData.resignations) ? safeData.resignations : [];
+    const ids = new Set(createdResignations.map((r) => r.id));
+    return [...createdResignations, ...base.filter((r) => !ids.has(r.id))].map(
+      (row) =>
+        resignationOverrides[row.id]
+          ? { ...row, ...resignationOverrides[row.id] }
+          : row
+    );
+  }, [createdResignations, resignationOverrides, safeData]);
+
+  const latestPayslip = payslips[0] || null;
   const hasLeaveBalances = leaveBalances.length > 0;
   const totalAvailableLeave = leaveBalances.reduce(
     (sum, lb) => sum + Math.max(0, (lb.allocated ?? 0) - (lb.used ?? 0)),
@@ -486,23 +505,38 @@ const EmployeeDashboard = ({
   );
   const leaveBreakdownText = hasLeaveBalances
     ? leaveBalances
-        .map((lb) => `${lb.code} ${Math.max(0, (lb.allocated ?? 0) - (lb.used ?? 0))}`)
+        .map(
+          (lb) =>
+            `${lb.code} ${Math.max(0, (lb.allocated ?? 0) - (lb.used ?? 0))}`
+        )
         .join(" · ")
     : "No leave balances loaded";
-  const pendingApprovalCount = leaveRequests.filter(
-    (r) => String(r.status).toUpperCase() === "PENDING"
-  ).length;
-  const openExpenseCount = expenseClaims.filter((c) =>
-    ["SUBMITTED", "APPROVED", "QUEUED"].includes(String(c.status).toUpperCase())
-  ).length;
+
+  const pendingExpenses = expenseClaims.filter((c) =>
+    ["SUBMITTED", "PENDING_MANAGER", "PENDING"].includes(
+      String(c.status || "").toUpperCase()
+    )
+  );
+  const pendingExpenseTotal = pendingExpenses.reduce(
+    (sum, c) => sum + (Number(c.amount) || 0),
+    0
+  );
+  const pendingExpenseText =
+    expenseClaims.length === 0
+      ? "No expense claims submitted"
+      : pendingExpenses.length > 0
+      ? `${pendingExpenses.length} pending · ${formatCurrency(pendingExpenseTotal)}`
+      : "All claims settled";
 
   const activeResignation =
     resignations.find((r) =>
-      ACTIVE_RESIGNATION_STATUSES.includes(String(r.status).toUpperCase())
+      ACTIVE_RESIGNATION_STATUSES.includes(String(r.status || "").toUpperCase())
     ) || null;
   const canWithdraw =
     activeResignation &&
-    WITHDRAWABLE_STATUSES.includes(String(activeResignation.status).toUpperCase());
+    WITHDRAWABLE_STATUSES.includes(
+      String(activeResignation.status || "").toUpperCase()
+    );
   const effectiveLwd =
     activeResignation?.approved_last_working_day ||
     activeResignation?.requested_last_working_day ||
@@ -513,27 +547,42 @@ const EmployeeDashboard = ({
       : "RESIGNATION_PENDING"
     : employee.employment_status || "";
 
-  const leavesPagination = paginateRows(leaveRequests, leavesPage);
-  const expensesPagination = paginateRows(expenseClaims, expensesPage);
-  const payslipsPagination = paginateRows(payslips, payslipsPage);
-  const checklistPagination = paginateRows(checklist, checklistPage);
-  const offboardingPagination = paginateRows(offboardingChecklist, offboardingPage);
-
-  const computedLeaveDays = getDaysInclusive(leaveForm.start_date, leaveForm.end_date);
-  const selectedNoticeDays = diffDaysIso(
+  const computedLeaveDays = getDaysInclusive(
+    leaveForm.start_date,
+    leaveForm.end_date
+  );
+  const selectedResignDays = diffDaysIso(
     resignForm.resignation_date,
     resignForm.requested_lwd
   );
 
-  const activeNavLabel = NAV_ITEMS.find((n) => n.id === activeRoute)?.label || "Dashboard";
-  const primaryOverlap = teamOverlapNotices[0] || null;
+  // Pagination slices
+  const leavesPagination = paginateRows(leaveRequests, leavesPage);
+  const expensesPagination = paginateRows(expenseClaims, expensesPage);
+  const payslipsPagination = paginateRows(payslips, payslipsPage);
+  const checklistPagination = paginateRows(checklist, checklistPage);
+  const offboardingPagination = paginateRows(
+    offboardingChecklist,
+    offboardingPage
+  );
+
+  const isTopModeView = ["overview", "dashboard", "payslips"].includes(activeView);
+  const activeNavId = activeView === "dashboard" ? "overview" : activeView;
+  const activeNavLabel =
+    NAV_ITEMS.find((item) => item.id === activeView)?.label || "Dashboard";
+
   const greetingMeta = [
     formatTodayHeader(),
     employee.designation || null,
-    manager?.full_name ? `Reports to ${manager.full_name}` : null,
+    reportingTo?.full_name ? `Reports to ${reportingTo.full_name}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
+
+  const navigate = (viewId) => {
+    setActiveView(viewId);
+    setSidebarOpen(false);
+  };
 
   const toggleSidebar = () => {
     if (window.innerWidth <= 900) {
@@ -541,17 +590,6 @@ const EmployeeDashboard = ({
     } else {
       setSidebarCollapsed((prev) => !prev);
     }
-  };
-
-  const navigate = (routeId) => {
-    setActiveRoute(routeId);
-    setSidebarOpen(false);
-  };
-
-  const openResignationInProfile = () => {
-    setActiveRoute("profile");
-    setSidebarOpen(false);
-    setScrollToResign(true);
   };
 
   const openModal = (type) => {
@@ -585,7 +623,6 @@ const EmployeeDashboard = ({
     setActiveModal(null);
   };
 
-  /* ---------- Backend Action Handlers ---------- */
   const handleLeaveSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
@@ -613,28 +650,13 @@ const EmployeeDashboard = ({
 
     try {
       setIsSubmitting(true);
-
       if (typeof onSubmitLeave === "function") {
         const created = await onSubmitLeave(payload);
-        if (created) {
-          setLeaveRequests((prev) => [created, ...prev]);
-        }
+        if (created) setCreatedLeaves((prev) => [created, ...prev]);
         setLeavesPage(1);
         setActiveModal(null);
         return;
       }
-
-      // TODO: Connect your backend endpoint (or pass onSubmitLeave prop from App.jsx):
-      // const res = await fetch("/api/leave-requests", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(payload),
-      // });
-      // if (!res.ok) throw new Error("Failed to submit leave request.");
-      // const created = await res.json();
-      // setLeaveRequests((prev) => [created, ...prev]);
-      // setLeavesPage(1);
-      // setActiveModal(null);
       throw new Error("Leave API is not connected yet.");
     } catch (err) {
       setFormError(err.message || "Could not submit leave request.");
@@ -670,24 +692,13 @@ const EmployeeDashboard = ({
 
     try {
       setIsSubmitting(true);
-
       if (typeof onSubmitExpense === "function") {
         const created = await onSubmitExpense(formData);
-        if (created) {
-          setExpenseClaims((prev) => [created, ...prev]);
-        }
+        if (created) setCreatedExpenses((prev) => [created, ...prev]);
         setExpensesPage(1);
         setActiveModal(null);
         return;
       }
-
-      // TODO: Connect your backend endpoint (or pass onSubmitExpense prop from App.jsx):
-      // const res = await fetch("/api/expense-claims", { method: "POST", body: formData });
-      // if (!res.ok) throw new Error("Failed to submit expense claim.");
-      // const created = await res.json();
-      // setExpenseClaims((prev) => [created, ...prev]);
-      // setExpensesPage(1);
-      // setActiveModal(null);
       throw new Error("Expense API is not connected yet.");
     } catch (err) {
       setFormError(err.message || "Could not submit expense claim.");
@@ -701,11 +712,15 @@ const EmployeeDashboard = ({
     setFormError("");
 
     if (!resignForm.resignation_date || !resignForm.requested_lwd) {
-      setFormError("Select both the resignation date and requested last working day.");
+      setFormError(
+        "Select both the resignation date and requested last working day."
+      );
       return;
     }
-    if (selectedNoticeDays === null || selectedNoticeDays < 0) {
-      setFormError("Last working day must be on or after the resignation date.");
+    if (selectedResignDays === null || selectedResignDays < 0) {
+      setFormError(
+        "Last working day must be on or after the resignation date."
+      );
       return;
     }
     if (!resignForm.comments.trim()) {
@@ -727,28 +742,13 @@ const EmployeeDashboard = ({
 
     try {
       setIsSubmitting(true);
-
       if (typeof onSubmitResignation === "function") {
         const created = await onSubmitResignation(payload);
-        if (created) {
-          setResignations((prev) => [created, ...prev]);
-        }
+        if (created) setCreatedResignations((prev) => [created, ...prev]);
         setResignNotice("");
         setActiveModal(null);
         return;
       }
-
-      // TODO: Connect your backend endpoint (or pass onSubmitResignation prop from App.jsx):
-      // const res = await fetch("/api/resignations", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(payload),
-      // });
-      // if (!res.ok) throw new Error("Failed to submit resignation request.");
-      // const created = await res.json();
-      // setResignations((prev) => [created, ...prev]);
-      // setResignNotice("");
-      // setActiveModal(null);
       throw new Error("Resignation API is not connected yet.");
     } catch (err) {
       setFormError(err.message || "Could not submit resignation request.");
@@ -762,40 +762,20 @@ const EmployeeDashboard = ({
     if (!activeResignation || !canWithdraw) return;
     setFormError("");
 
-    const payload = {
-      withdrawal_reason: withdrawReason.trim() || null,
-    };
-
     try {
       setIsSubmitting(true);
-
       if (typeof onWithdrawResignation === "function") {
-        const updated = await onWithdrawResignation(activeResignation.id, payload);
-        if (updated) {
-          setResignations((prev) =>
-            prev.map((row) => (row.id === activeResignation.id ? updated : row))
-          );
-        }
-        setResignNotice(
-          "Your resignation request was withdrawn. Your employment status is ACTIVE."
-        );
+        const updated = await onWithdrawResignation(activeResignation.id, {
+          withdrawal_reason: withdrawReason.trim() || null,
+        });
+        setResignationOverrides((prev) => ({
+          ...prev,
+          [activeResignation.id]: updated || { status: "CANCELLED" },
+        }));
+        setResignNotice("Your resignation request was withdrawn.");
         setActiveModal(null);
         return;
       }
-
-      // TODO: Connect your backend endpoint (or pass onWithdrawResignation prop from App.jsx):
-      // const res = await fetch(`/api/resignations/${activeResignation.id}/withdraw`, {
-      //   method: "PATCH",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(payload),
-      // });
-      // if (!res.ok) throw new Error("Failed to withdraw resignation.");
-      // const updated = await res.json();
-      // setResignations((prev) =>
-      //   prev.map((row) => (row.id === activeResignation.id ? updated : row))
-      // );
-      // setResignNotice("Your resignation request was withdrawn. Your employment status is ACTIVE.");
-      // setActiveModal(null);
       throw new Error("Resignation withdrawal API is not connected yet.");
     } catch (err) {
       setFormError(err.message || "Could not withdraw resignation.");
@@ -821,56 +801,24 @@ const EmployeeDashboard = ({
       return;
     }
     if (!cleaned.emergency_contact_name || !cleaned.emergency_contact_phone) {
-      setContactError("Emergency contact name and phone number are required.");
+      setContactError(
+        "Emergency contact name and phone number are required."
+      );
       return;
     }
 
     try {
       setIsSubmitting(true);
-
       if (typeof onUpdateProfile === "function") {
         const updated = await onUpdateProfile(cleaned);
-        const nextContact = updated ? extractContactProfile(updated) : cleaned;
-        setContactProfile(nextContact);
-        setContactForm(nextContact);
+        setContactOverride(updated ? extractContactProfile(updated) : cleaned);
         setIsEditingContact(false);
         setContactSavedMsg("Contact details updated.");
         return;
       }
-
-      // TODO: Connect your backend endpoint (or pass onUpdateProfile prop from App.jsx):
-      // const res = await fetch("/api/employees/me/profile", {
-      //   method: "PATCH",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(cleaned),
-      // });
-      // if (!res.ok) throw new Error("Failed to update contact details.");
-      // setContactProfile(cleaned);
-      // setContactForm(cleaned);
-      // setIsEditingContact(false);
-      // setContactSavedMsg("Contact details updated.");
       throw new Error("Profile update API is not connected yet.");
     } catch (err) {
       setContactError(err.message || "Could not save contact details.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleConfirmLogout = async () => {
-    try {
-      setIsSubmitting(true);
-
-      // TODO: Call your logout API and clear JWT/session storage if not handled in onLogout:
-      // await fetch("/api/auth/logout", { method: "POST" });
-      // localStorage.removeItem("token");
-
-      setActiveModal(null);
-      if (typeof onLogout === "function") {
-        await onLogout();
-      } else {
-        window.location.href = "/login";
-      }
     } finally {
       setIsSubmitting(false);
     }
@@ -887,8 +835,22 @@ const EmployeeDashboard = ({
     }
   };
 
-  /* ---------- Reusable Table & Stepper Blocks (No Reference IDs) ---------- */
-  const renderLeaveTable = (rows, { showDays = false } = {}) => {
+  const handleConfirmLogout = async () => {
+    try {
+      setIsSubmitting(true);
+      setActiveModal(null);
+      if (typeof onLogout === "function") {
+        await onLogout();
+      } else {
+        window.location.href = "/login";
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  /* ---------- Reusable Table Renderers ---------- */
+  const renderLeavesTable = (rows) => {
     if (rows.length === 0) {
       return <div className="empty-state">No leave requests found.</div>;
     }
@@ -899,7 +861,7 @@ const EmployeeDashboard = ({
             <tr>
               <th>Type</th>
               <th>Dates</th>
-              {showDays && <th className="cell-right">Days</th>}
+              <th className="cell-right">Days</th>
               <th className="cell-right">Status</th>
             </tr>
           </thead>
@@ -907,8 +869,10 @@ const EmployeeDashboard = ({
             {rows.map((req) => (
               <tr key={req.id}>
                 <td className="font-medium">{req.leave_type}</td>
-                <td className="cell-nowrap">{formatLeaveRange(req.start_date, req.end_date)}</td>
-                {showDays && <td className="cell-right cell-nowrap">{req.total_days}</td>}
+                <td className="cell-nowrap">
+                  {formatLeaveRange(req.start_date, req.end_date)}
+                </td>
+                <td className="cell-right cell-nowrap">{req.total_days}</td>
                 <td className="cell-right">
                   <span className={`badge ${getStatusBadgeClass(req.status)}`}>
                     {req.status}
@@ -922,7 +886,7 @@ const EmployeeDashboard = ({
     );
   };
 
-  const renderExpenseTable = (rows, { showDate = false } = {}) => {
+  const renderExpensesTable = (rows) => {
     if (rows.length === 0) {
       return <div className="empty-state">No expense claims found.</div>;
     }
@@ -932,25 +896,45 @@ const EmployeeDashboard = ({
           <thead>
             <tr>
               <th>Category</th>
-              {showDate && <th>Date</th>}
+              <th>Date</th>
               <th className="cell-right">Amount</th>
-              <th className="cell-right">Status</th>
+              <th className="cell-center">Status</th>
+              <th className="cell-right">Receipt</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((claim) => (
               <tr key={claim.id}>
-                <td className="font-medium">{claim.category}</td>
-                {showDate && (
-                  <td className="cell-nowrap">{formatShortDate(claim.expense_date)}</td>
-                )}
-                <td className="cell-right cell-nowrap font-medium">
+                <td>
+                  <div className="font-medium">{claim.category}</div>
+                  {claim.description && (
+                    <div className="text-xs text-muted">{claim.description}</div>
+                  )}
+                </td>
+                <td className="cell-nowrap">
+                  {formatShortDate(claim.expense_date)}
+                </td>
+                <td className="cell-right cell-nowrap font-semibold">
                   {formatCurrency(claim.amount)}
                 </td>
-                <td className="cell-right">
+                <td className="cell-center">
                   <span className={`badge ${getStatusBadgeClass(claim.status)}`}>
                     {claim.status}
                   </span>
+                </td>
+                <td className="cell-right">
+                  {claim.receipt_url ? (
+                    <a
+                      href={claim.receipt_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-outline btn-sm no-underline"
+                    >
+                      View
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted">—</span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -967,10 +951,10 @@ const EmployeeDashboard = ({
         label: "Manager Review",
         desc:
           normalized === "PENDING_MANAGER"
-            ? manager?.full_name
-              ? `Awaiting ${manager.full_name}`
-              : "Awaiting manager"
-            : "Approved by manager",
+            ? reportingTo?.full_name
+              ? `Awaiting ${reportingTo.full_name}`
+              : "Awaiting reviewer"
+            : "Approved",
         state: normalized === "PENDING_MANAGER" ? "is-active" : "is-done",
       },
       {
@@ -989,7 +973,7 @@ const EmployeeDashboard = ({
             : "",
       },
       {
-        label: "Notice & Offboarding",
+        label: "Handover & Offboarding",
         desc:
           normalized === "NOTICE_PERIOD"
             ? "Complete handover tasks"
@@ -1001,13 +985,11 @@ const EmployeeDashboard = ({
 
   return (
     <div className="app-shell">
-      {/* Mobile Sidebar Overlay */}
       <div
         className={`sidebar-overlay ${sidebarOpen ? "is-open" : ""}`}
         onClick={() => setSidebarOpen(false)}
       />
 
-      {/* Collapsible Sidebar (6 tabs — Resignation lives inside Profile) */}
       <aside
         className={`sidebar ${sidebarCollapsed ? "is-collapsed" : ""} ${
           sidebarOpen ? "is-open" : ""
@@ -1026,13 +1008,21 @@ const EmployeeDashboard = ({
               <button
                 key={id}
                 type="button"
-                className={`sidebar-link ${activeRoute === id ? "active" : ""}`}
+                className={`sidebar-link ${activeNavId === id ? "active" : ""}`}
                 onClick={() => navigate(id)}
               >
                 <Icon />
                 <span>{label}</span>
+                {id === "expenses" && pendingExpenses.length > 0 && (
+                  <span className="emp-sidebar-count">
+                    {pendingExpenses.length}
+                  </span>
+                )}
                 {id === "profile" && activeResignation && (
-                  <span className="sidebar-link-dot" title="Active resignation request" />
+                  <span
+                    className="sidebar-link-dot"
+                    title="Active resignation request"
+                  />
                 )}
               </button>
             ))}
@@ -1060,12 +1050,10 @@ const EmployeeDashboard = ({
         </div>
       </aside>
 
-      {/* Main Column */}
       <div className="app-main">
-        {/* Shared Aligned Topbar: [≡] Title ............. [Avatar] Full Name */}
         <header className="topbar">
           <div className="topbar-inner">
-            <div className="flex items-center gap-md min-w-0">
+            <div className="emp-topbar-left">
               <button
                 type="button"
                 className="sidebar-toggle-btn"
@@ -1074,11 +1062,37 @@ const EmployeeDashboard = ({
               >
                 <Icons.Menu />
               </button>
-              <h1 className="topbar-title">{activeNavLabel}</h1>
+
+              {isTopModeView ? (
+                <div
+                  className="emp-topbar-modes"
+                  role="tablist"
+                  aria-label="Workspace view"
+                >
+                  {TOP_MODE_TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === tab.id}
+                      className={`emp-mode-tab ${
+                        activeView === tab.id ? "active" : ""
+                      }`}
+                      onClick={() => navigate(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <h1 className="topbar-title">{activeNavLabel}</h1>
+              )}
             </div>
 
             <div className="topbar-user">
-              <div className="avatar avatar-sm">{getInitials(employee.full_name)}</div>
+              <div className="avatar avatar-sm">
+                {getInitials(employee.full_name)}
+              </div>
               <span className="topbar-user-name">{displayName}</span>
             </div>
           </div>
@@ -1093,7 +1107,7 @@ const EmployeeDashboard = ({
           ) : error ? (
             <div className="state-panel" role="alert">
               <p className="text-base font-semibold text-danger">
-                Unable to load dashboard data
+                Unable to load dashboard
               </p>
               <p className="text-sm text-muted">{error}</p>
               {typeof onRetry === "function" && (
@@ -1108,8 +1122,412 @@ const EmployeeDashboard = ({
             </div>
           ) : (
             <>
+              {/* ---------- OVERVIEW VIEW (Left Rail: Profile + Leave + Manager) ---------- */}
+              {activeView === "overview" && (
+                <>
+                  <div className="emp-overview-banner">
+                    <span className="emp-banner-meta">
+                      {formatTodayHeader()}
+                      {departmentName ? ` · ${departmentName}` : ""}
+                    </span>
+                    <div className="emp-banner-actions">
+                      <span className="emp-banner-pill">
+                        Available Leave:{" "}
+                        {hasLeaveBalances ? `${totalAvailableLeave}d` : "—"}
+                      </span>
+                      <span className="emp-banner-pill">
+                        Claims: {expenseClaims.length}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="emp-overview-grid">
+                    <div className="emp-left-rail">
+                      {/* 1. Employee Profile Card */}
+                      <div className="card emp-profile-card">
+                        <div className="emp-profile-avatar-wrap">
+                          <div className="emp-profile-avatar">
+                            {getInitials(employee.full_name)}
+                          </div>
+                        </div>
+                        <div className="emp-profile-name">{displayName}</div>
+                        <div className="emp-profile-role">
+                          {employee.designation || "Role pending"}
+                        </div>
+
+                        <div className="emp-quick-stack">
+                          <button
+                            type="button"
+                            className="btn btn-primary w-full"
+                            onClick={() => openModal("leave")}
+                          >
+                            + Apply Leave
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline w-full"
+                            onClick={() => openModal("expense")}
+                          >
+                            + Submit Expense
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 2. Left-Side Leave Balances Section */}
+                      <div className="card">
+                        <div className="card-header">
+                          <h3 className="card-title">Leave Balances</h3>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => openModal("leave")}
+                          >
+                            Apply
+                          </button>
+                        </div>
+                        <div className="card-padded">
+                          {!hasLeaveBalances ? (
+                            <p className="text-sm text-muted text-center">
+                              No leave balances loaded.
+                            </p>
+                          ) : (
+                            <div className="emp-rail-leave-list">
+                              {leaveBalances.map((lb) => {
+                                const allocated = lb.allocated ?? 0;
+                                const used = lb.used ?? 0;
+                                const available = Math.max(0, allocated - used);
+                                const { tileClass, Icon } = getLeaveIconConfig(
+                                  lb.code
+                                );
+                                return (
+                                  <button
+                                    type="button"
+                                    key={lb.leave_type_id}
+                                    className="emp-rail-leave-row"
+                                    onClick={() => {
+                                      setFormError("");
+                                      setLeaveForm({
+                                        leave_type_id: String(lb.leave_type_id),
+                                        start_date: "",
+                                        end_date: "",
+                                        reason: "",
+                                      });
+                                      setActiveModal("leave");
+                                    }}
+                                  >
+                                    <div className="emp-rail-leave-left">
+                                      <span
+                                        className={`emp-rail-leave-tile ${tileClass}`}
+                                      >
+                                        <Icon />
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div className="emp-rail-leave-name">
+                                          {lb.name}
+                                        </div>
+                                        <div className="emp-rail-leave-sub">
+                                          {used} used / {allocated}d
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <span className="emp-rail-leave-val">
+                                      {available}d
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 3. Manager Profile Card */}
+                      <div className="card card-padded">
+                        <h3 className="card-title mb-sm">Reporting Manager</h3>
+                        {reportingTo?.full_name ? (
+                          <div className="manager-box">
+                            <div className="avatar avatar-navy">
+                              {getInitials(reportingTo.full_name)}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-main">
+                                {reportingTo.full_name}
+                              </div>
+                              {reportingTo.designation && (
+                                <div className="text-xs text-muted">
+                                  {reportingTo.designation}
+                                </div>
+                              )}
+                              {reportingTo.email && (
+                                <div className="text-xs text-secondary mt-xs">
+                                  {reportingTo.email}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted">
+                            No reporting manager assigned.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <section className="card emp-portal-card">
+                      <div
+                        className="emp-subtabs"
+                        role="tablist"
+                        aria-label="Portal sections"
+                      >
+                        {INNER_TABS.map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={innerTab === tab.id}
+                            className={`emp-subtab ${
+                              innerTab === tab.id ? "active" : ""
+                            }`}
+                            onClick={() => setInnerTab(tab.id)}
+                          >
+                            <span>{tab.label}</span>
+                            {tab.id === "expenses" &&
+                              pendingExpenses.length > 0 && (
+                                <span className="emp-subtab-pill">
+                                  {pendingExpenses.length}
+                                </span>
+                              )}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="emp-portal-body">
+                        {innerTab === "leave" && (
+                          <div className="flex-col gap-lg">
+                            <div className="flex-between items-center gap-md flex-wrap">
+                              <p className="text-sm text-muted">
+                                Leave balances are shown on the left; review your
+                                request history below.
+                              </p>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => openModal("leave")}
+                              >
+                                + Apply Leave
+                              </button>
+                            </div>
+
+                            <div className="card">
+                              <div className="card-header">
+                                <h3 className="card-title">Leave Requests</h3>
+                              </div>
+                              {renderLeavesTable(leavesPagination.items)}
+                              <Pagination
+                                {...leavesPagination}
+                                onPageChange={setLeavesPage}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {innerTab === "expenses" && (
+                          <div className="flex-col gap-md">
+                            <div className="flex-between items-center gap-md flex-wrap">
+                              <p className="text-sm text-muted">
+                                {pendingExpenseText}
+                              </p>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => openModal("expense")}
+                              >
+                                + Submit Expense
+                              </button>
+                            </div>
+                            <div className="card">
+                              {renderExpensesTable(expensesPagination.items)}
+                              <Pagination
+                                {...expensesPagination}
+                                onPageChange={setExpensesPage}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {innerTab === "checklist" && (
+                          <div className="flex-col gap-md">
+                            {activeResignation &&
+                              offboardingChecklist.length > 0 && (
+                                <div className="card">
+                                  <div className="card-header">
+                                    <h3 className="card-title">
+                                      Offboarding Checklist
+                                    </h3>
+                                    <span className="badge badge-info">
+                                      In Progress
+                                    </span>
+                                  </div>
+                                  <div className="checklist-rows">
+                                    {offboardingPagination.items.map((item) => (
+                                      <div
+                                        className="list-row flex-between items-center gap-md"
+                                        key={item.id}
+                                      >
+                                        <div className="flex items-center gap-sm min-w-0">
+                                          <span
+                                            className={`dot ${
+                                              String(item.status).toUpperCase() ===
+                                              "COMPLETED"
+                                                ? "dot-success"
+                                                : "dot-muted"
+                                            }`}
+                                          />
+                                          <span className="text-sm">
+                                            {item.task_name}
+                                          </span>
+                                        </div>
+                                        <div className="checklist-meta">
+                                          <span className="checklist-due">
+                                            {item.due || "—"}
+                                          </span>
+                                          <span className="checklist-status">
+                                            <span
+                                              className={`badge ${getStatusBadgeClass(
+                                                item.status
+                                              )}`}
+                                            >
+                                              {item.status}
+                                            </span>
+                                          </span>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <Pagination
+                                    {...offboardingPagination}
+                                    onPageChange={setOffboardingPage}
+                                  />
+                                </div>
+                              )}
+
+                            <div className="card">
+                              <div className="card-header">
+                                <h3 className="card-title">
+                                  Onboarding Checklist
+                                </h3>
+                              </div>
+                              {checklist.length === 0 ? (
+                                <div className="empty-state">
+                                  No onboarding tasks assigned.
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="checklist-rows">
+                                    {checklistPagination.items.map((item) => (
+                                      <div
+                                        className="list-row flex-between items-center gap-md"
+                                        key={item.id}
+                                      >
+                                        <div className="flex items-center gap-sm min-w-0">
+                                          <span
+                                            className={`dot ${
+                                              String(item.status).toUpperCase() ===
+                                              "COMPLETED"
+                                                ? "dot-success"
+                                                : "dot-muted"
+                                            }`}
+                                          />
+                                          <span className="text-sm">
+                                            {item.task_name}
+                                          </span>
+                                        </div>
+                                        <div className="checklist-meta">
+                                          <span className="checklist-due">
+                                            {item.due || "—"}
+                                          </span>
+                                          <span className="checklist-status">
+                                            <span
+                                              className={`badge ${getStatusBadgeClass(
+                                                item.status
+                                              )}`}
+                                            >
+                                              {item.status}
+                                            </span>
+                                          </span>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <Pagination
+                                    {...checklistPagination}
+                                    onPageChange={setChecklistPage}
+                                  />
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {innerTab === "profile" && (
+                          <div className="flex-col gap-md">
+                            <div className="flex-between items-center gap-md flex-wrap">
+                              <h3 className="card-title">Employment Summary</h3>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => navigate("profile")}
+                              >
+                                Manage Full Profile & Separation
+                              </button>
+                            </div>
+                            <div className="card card-padded">
+                              {[
+                                ["Full Name", employee.full_name || "—"],
+                                ["Designation", employee.designation || "—"],
+                                ["Department", departmentName || "—"],
+                                ["Work Email", employee.email || "—"],
+                                ["Joined On", formatShortDate(employee.joined_on)],
+                              ].map(([label, value]) => (
+                                <div
+                                  className="list-row flex-between items-center gap-md text-sm"
+                                  key={label}
+                                >
+                                  <span className="text-muted">{label}</span>
+                                  <span className="font-medium text-main">
+                                    {value}
+                                  </span>
+                                </div>
+                              ))}
+                              <div className="list-row flex-between items-center gap-md text-sm">
+                                <span className="text-muted">
+                                  Employment Status
+                                </span>
+                                {employmentStatus ? (
+                                  <span
+                                    className={`badge ${getStatusBadgeClass(
+                                      employmentStatus
+                                    )}`}
+                                  >
+                                    {employmentStatus}
+                                  </span>
+                                ) : (
+                                  <span className="font-medium text-main">
+                                    —
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                </>
+              )}
+
               {/* ---------- DASHBOARD VIEW ---------- */}
-              {activeRoute === "dashboard" && (
+              {activeView === "dashboard" && (
                 <>
                   <div className="greeting-bar">
                     <div className="min-w-0">
@@ -1120,7 +1538,7 @@ const EmployeeDashboard = ({
                       <p className="greeting-sub">{greetingMeta}</p>
                     </div>
 
-                    <div className="greeting-actions flex items-center gap-sm">
+                    <div className="greeting-actions flex items-center gap-sm flex-wrap">
                       <button
                         type="button"
                         className="btn btn-primary"
@@ -1135,125 +1553,115 @@ const EmployeeDashboard = ({
                       >
                         + Submit Expense
                       </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline"
-                        onClick={() => handleDownloadPayslip(latestPayslip)}
-                        disabled={!latestPayslip}
-                      >
-                        Latest Payslip
-                      </button>
                     </div>
                   </div>
 
-                  <section className="grid grid-4 mb-md">
-                    <div className="kpi-card">
-                      <span className="kpi-label">Available Leave Days</span>
-                      <div className="kpi-value-wrap">
-                        <span className="kpi-value">
-                          {hasLeaveBalances ? totalAvailableLeave : "—"}
-                        </span>
-                      </div>
-                      <span className="kpi-meta">{leaveBreakdownText}</span>
-                    </div>
-
-                    <div className="kpi-card">
-                      <span className="kpi-label">Pending Approvals</span>
-                      <div className="kpi-value-wrap">
-                        <span className="kpi-value">{pendingApprovalCount}</span>
-                      </div>
-                      <span className="kpi-meta">Awaiting Manager/HR</span>
-                    </div>
-
-                    <div className="kpi-card">
-                      <span className="kpi-label">Open Expense Claims</span>
-                      <div className="kpi-value-wrap">
-                        <span className="kpi-value">{openExpenseCount}</span>
-                      </div>
-                      <span className="kpi-meta">Submitted / Queued</span>
-                    </div>
-
-                    <div className="kpi-card">
-                      <button
-                        type="button"
-                        className="btn-icon kpi-eye-btn"
-                        aria-label={payVisible ? "Hide net pay" : "Show net pay"}
-                        onClick={() => setPayVisible((v) => !v)}
-                        disabled={!latestPayslip}
-                      >
-                        {payVisible ? <Icons.EyeOff /> : <Icons.Eye />}
-                      </button>
-                      <span className="kpi-label">Latest Net Pay</span>
-                      <div className="kpi-value-wrap">
-                        <span
-                          className={`kpi-value ${
-                            latestPayslip && !payVisible ? "mask-dots" : ""
-                          }`}
-                        >
-                          {latestPayslip
-                            ? payVisible
-                              ? formatCurrency(latestPayslip.net_pay)
-                              : "₹•••,•••.••"
-                            : "—"}
-                        </span>
-                      </div>
-                      <span className="kpi-meta">
-                        {latestPayslip
-                          ? `${formatPayPeriod(latestPayslip.month, latestPayslip.year)} · ${latestPayslip.status}`
-                          : "No payroll finalized"}
-                      </span>
-                    </div>
-                  </section>
-
                   {activeResignation && (
-                    <div className="alert alert-danger mb-md items-center" role="status">
+                    <div
+                      className="alert alert-danger mb-md items-center"
+                      role="status"
+                    >
                       <Icons.Info />
                       <span>
                         <strong>Resignation ({activeResignation.status}):</strong>{" "}
                         {activeResignation.approved_last_working_day
-                          ? `Confirmed last working day is ${formatShortDate(effectiveLwd)}.`
-                          : `Requested last working day is ${formatShortDate(effectiveLwd)} (pending review).`}
+                          ? `Confirmed last working day is ${formatShortDate(
+                              effectiveLwd
+                            )}.`
+                          : `Requested last working day is ${formatShortDate(
+                              effectiveLwd
+                            )} (pending review).`}
                       </span>
                       <button
                         type="button"
                         className="btn btn-danger-outline btn-sm alert-action"
-                        onClick={openResignationInProfile}
+                        onClick={() => navigate("profile")}
                       >
                         View Details
                       </button>
                     </div>
                   )}
 
-                  {primaryOverlap && (
-                    <div className="alert alert-warning mb-lg" role="status">
-                      <Icons.Warning />
-                      <span>
-                        <strong>Team Overlap Notice:</strong> Teammate{" "}
-                        {primaryOverlap.teammate_name} has approved leave on{" "}
-                        {formatShortDate(primaryOverlap.overlap_date)}. This is a soft warning
-                        only — your request remains allowed.
+                  <section className="grid grid-3 mb-md">
+                    <div className="kpi-card">
+                      <span className="kpi-label">Available Leave</span>
+                      <div className="kpi-value-wrap">
+                        <span className="kpi-value">
+                          {hasLeaveBalances ? totalAvailableLeave : "—"}
+                        </span>
+                        {hasLeaveBalances && (
+                          <span className="kpi-unit">days</span>
+                        )}
+                      </div>
+                      <span className="kpi-meta">{leaveBreakdownText}</span>
+                    </div>
+
+                    <div className="kpi-card">
+                      <span className="kpi-label">Pending Expenses</span>
+                      <div className="kpi-value-wrap">
+                        <span className="kpi-value">
+                          {expenseClaims.length > 0
+                            ? formatCurrency(pendingExpenseTotal)
+                            : "—"}
+                        </span>
+                      </div>
+                      <span className="kpi-meta">{pendingExpenseText}</span>
+                    </div>
+
+                    <div className="kpi-card">
+                      <span className="kpi-label">Latest Net Pay</span>
+                      <button
+                        type="button"
+                        className="btn-icon kpi-eye-btn"
+                        aria-label={payVisible ? "Hide net pay" : "Show net pay"}
+                        aria-pressed={payVisible}
+                        disabled={!latestPayslip}
+                        onClick={() => setPayVisible((v) => !v)}
+                      >
+                        {payVisible ? <Icons.EyeOff /> : <Icons.Eye />}
+                      </button>
+                      <div className="kpi-value-wrap">
+                        <span
+                          className={`kpi-value ${
+                            latestPayslip && !payVisible ? "mask-dots" : ""
+                          }`}
+                        >
+                          {!latestPayslip
+                            ? "—"
+                            : payVisible
+                            ? formatCurrency(latestPayslip.net_pay)
+                            : "••••••"}
+                        </span>
+                      </div>
+                      <span className="kpi-meta">
+                        {latestPayslip
+                          ? `${formatPayPeriod(
+                              latestPayslip.month,
+                              latestPayslip.year
+                            )} · ${latestPayslip.status}`
+                          : "No payslips available"}
                       </span>
                     </div>
-                  )}
+                  </section>
 
                   <section className="dash-tables-grid">
                     <div className="card">
                       <div className="card-header">
-                        <h3 className="card-title">Recent Leave Activity</h3>
+                        <h3 className="card-title">Recent Leave Requests</h3>
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
-                          onClick={() => navigate("leaves")}
+                          onClick={() => navigate("leave")}
                         >
                           View All
                         </button>
                       </div>
-                      {renderLeaveTable(leaveRequests.slice(0, PAGE_SIZE))}
+                      {renderLeavesTable(leaveRequests.slice(0, PAGE_SIZE))}
                     </div>
 
                     <div className="card">
                       <div className="card-header">
-                        <h3 className="card-title">Recent Expense Activity</h3>
+                        <h3 className="card-title">Recent Expense Claims</h3>
                         <button
                           type="button"
                           className="btn btn-outline btn-sm"
@@ -1262,19 +1670,22 @@ const EmployeeDashboard = ({
                           View All
                         </button>
                       </div>
-                      {renderExpenseTable(expenseClaims.slice(0, PAGE_SIZE))}
+                      {renderExpensesTable(expenseClaims.slice(0, PAGE_SIZE))}
                     </div>
                   </section>
                 </>
               )}
 
-              {/* ---------- MY LEAVES VIEW ---------- */}
-              {activeRoute === "leaves" && (
-                <>
-                  <div className="flex-between items-center gap-md mb-md flex-wrap">
-                    <p className="text-sm text-muted">
-                      Allocated balances and full leave request history.
-                    </p>
+              {/* ---------- LEAVE VIEW ---------- */}
+              {activeView === "leave" && (
+                <div className="flex-col gap-lg">
+                  <div className="flex-between items-center gap-md flex-wrap">
+                    <div>
+                      <h2 className="greeting-title">Leave Balances & Requests</h2>
+                      <p className="greeting-sub">
+                        Annual allocations and request history.
+                      </p>
+                    </div>
                     <button
                       type="button"
                       className="btn btn-primary"
@@ -1285,51 +1696,92 @@ const EmployeeDashboard = ({
                   </div>
 
                   {hasLeaveBalances ? (
-                    <section className="grid grid-3 mb-lg">
+                    <div className="emp-leave-stack">
                       {leaveBalances.map((lb) => {
                         const allocated = lb.allocated ?? 0;
                         const used = lb.used ?? 0;
-                        const remaining = Math.max(0, allocated - used);
-                        const pct = allocated > 0 ? (remaining / allocated) * 100 : 0;
+                        const available = Math.max(0, allocated - used);
+                        const { tileClass, Icon } = getLeaveIconConfig(lb.code);
                         return (
-                          <div className="kpi-card" key={lb.leave_type_id}>
-                            <span className="kpi-label">{lb.name}</span>
-                            <div className="progress-track">
-                              <div
-                                className={`progress-fill ${getLeaveFillClass(lb.code)}`}
-                                style={{ width: `${pct}%` }}
-                              />
+                          <div className="emp-leave-row" key={lb.leave_type_id}>
+                            <div className="emp-leave-left">
+                              <span className={`emp-icon-tile ${tileClass}`}>
+                                <Icon />
+                              </span>
+                              <div>
+                                <div className="text-sm font-semibold text-main">
+                                  {lb.name}
+                                </div>
+                                <div className="text-xs text-muted">
+                                  Allocated: {allocated} days
+                                </div>
+                              </div>
                             </div>
-                            <span className="kpi-meta">
-                              <strong>{remaining}</strong> of {allocated} days remaining
-                            </span>
+
+                            <div className="emp-leave-stats">
+                              <div className="emp-stat-col">
+                                <span className="emp-stat-label">Available</span>
+                                <span className="emp-stat-value">
+                                  {available} days
+                                </span>
+                              </div>
+                              <div className="emp-stat-col">
+                                <span className="emp-stat-label">Booked</span>
+                                <span className="emp-stat-value">
+                                  {used} days
+                                </span>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => {
+                                setFormError("");
+                                setLeaveForm({
+                                  leave_type_id: String(lb.leave_type_id),
+                                  start_date: "",
+                                  end_date: "",
+                                  reason: "",
+                                });
+                                setActiveModal("leave");
+                              }}
+                            >
+                              Apply
+                            </button>
                           </div>
                         );
                       })}
-                    </section>
+                    </div>
                   ) : (
-                    <div className="card mb-lg">
-                      <div className="empty-state">No leave balances available.</div>
+                    <div className="card">
+                      <div className="empty-state">
+                        No leave balances loaded.
+                      </div>
                     </div>
                   )}
 
                   <div className="card">
                     <div className="card-header">
-                      <h3 className="card-title">All Leave Requests</h3>
+                      <h3 className="card-title">Leave Requests</h3>
                     </div>
-                    {renderLeaveTable(leavesPagination.items, { showDays: true })}
-                    <Pagination {...leavesPagination} onPageChange={setLeavesPage} />
+                    {renderLeavesTable(leavesPagination.items)}
+                    <Pagination
+                      {...leavesPagination}
+                      onPageChange={setLeavesPage}
+                    />
                   </div>
-                </>
+                </div>
               )}
 
-              {/* ---------- MY EXPENSES VIEW ---------- */}
-              {activeRoute === "expenses" && (
-                <>
-                  <div className="flex-between items-center gap-md mb-md flex-wrap">
-                    <p className="text-sm text-muted">
-                      Track submitted claims, approvals, and reimbursements.
-                    </p>
+              {/* ---------- EXPENSES VIEW ---------- */}
+              {activeView === "expenses" && (
+                <div className="flex-col gap-lg">
+                  <div className="flex-between items-center gap-md flex-wrap">
+                    <div>
+                      <h2 className="greeting-title">Expense Claims</h2>
+                      <p className="greeting-sub">{pendingExpenseText}</p>
+                    </div>
                     <button
                       type="button"
                       className="btn btn-primary"
@@ -1338,18 +1790,22 @@ const EmployeeDashboard = ({
                       + Submit Expense
                     </button>
                   </div>
+
                   <div className="card">
                     <div className="card-header">
-                      <h3 className="card-title">All Expense Claims</h3>
+                      <h3 className="card-title">Submitted Claims</h3>
                     </div>
-                    {renderExpenseTable(expensesPagination.items, { showDate: true })}
-                    <Pagination {...expensesPagination} onPageChange={setExpensesPage} />
+                    {renderExpensesTable(expensesPagination.items)}
+                    <Pagination
+                      {...expensesPagination}
+                      onPageChange={setExpensesPage}
+                    />
                   </div>
-                </>
+                </div>
               )}
 
               {/* ---------- PAYSLIPS VIEW ---------- */}
-              {activeRoute === "payslips" && (
+              {activeView === "payslips" && (
                 <div className="card">
                   <div className="card-header">
                     <h3 className="card-title">Payroll History</h3>
@@ -1390,24 +1846,34 @@ const EmployeeDashboard = ({
                                     !payVisible ? "cell-masked" : ""
                                   }`}
                                 >
-                                  {payVisible ? formatCurrency(slip.gross_pay) : "••••••"}
+                                  {payVisible
+                                    ? formatCurrency(slip.gross_pay)
+                                    : "••••••"}
                                 </td>
                                 <td
                                   className={`cell-right cell-nowrap ${
                                     !payVisible ? "cell-masked" : ""
                                   }`}
                                 >
-                                  {payVisible ? formatCurrency(slip.deductions) : "••••••"}
+                                  {payVisible
+                                    ? formatCurrency(slip.deductions)
+                                    : "••••••"}
                                 </td>
                                 <td
                                   className={`cell-right cell-nowrap font-semibold ${
                                     !payVisible ? "cell-masked" : ""
                                   }`}
                                 >
-                                  {payVisible ? formatCurrency(slip.net_pay) : "••••••"}
+                                  {payVisible
+                                    ? formatCurrency(slip.net_pay)
+                                    : "••••••"}
                                 </td>
                                 <td className="cell-center">
-                                  <span className={`badge ${getStatusBadgeClass(slip.status)}`}>
+                                  <span
+                                    className={`badge ${getStatusBadgeClass(
+                                      slip.status
+                                    )}`}
+                                  >
                                     {slip.status}
                                   </span>
                                 </td>
@@ -1425,115 +1891,40 @@ const EmployeeDashboard = ({
                           </tbody>
                         </table>
                       </div>
-                      <Pagination {...payslipsPagination} onPageChange={setPayslipsPage} />
+                      <Pagination
+                        {...payslipsPagination}
+                        onPageChange={setPayslipsPage}
+                      />
                     </>
                   )}
                 </div>
               )}
 
-              {/* ---------- CHECKLIST VIEW ---------- */}
-              {activeRoute === "checklist" && (
-                <div className="flex-col gap-lg">
-                  {activeResignation && offboardingChecklist.length > 0 && (
-                    <div className="card">
-                      <div className="card-header">
-                        <h3 className="card-title">Offboarding Checklist</h3>
-                        <span className="badge badge-info">In Progress</span>
-                      </div>
-                      <div className="checklist-rows">
-                        {offboardingPagination.items.map((item) => (
-                          <div
-                            className="list-row flex-between items-center gap-md"
-                            key={item.id}
-                          >
-                            <div className="flex items-center gap-sm min-w-0">
-                              <span
-                                className={`dot ${
-                                  String(item.status).toUpperCase() === "COMPLETED"
-                                    ? "dot-success"
-                                    : "dot-muted"
-                                }`}
-                              />
-                              <span className="text-base">{item.task_name}</span>
-                            </div>
-                            <div className="checklist-meta">
-                              <span className="checklist-due">{item.due || "—"}</span>
-                              <span className="checklist-status">
-                                <span className={`badge ${getStatusBadgeClass(item.status)}`}>
-                                  {item.status}
-                                </span>
-                              </span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <Pagination
-                        {...offboardingPagination}
-                        onPageChange={setOffboardingPage}
-                      />
-                    </div>
-                  )}
-
-                  <div className="card">
-                    <div className="card-header">
-                      <h3 className="card-title">Onboarding & Action Checklist</h3>
-                    </div>
-                    {checklist.length === 0 ? (
-                      <div className="empty-state">No checklist tasks assigned.</div>
-                    ) : (
-                      <>
-                        <div className="checklist-rows">
-                          {checklistPagination.items.map((item) => (
-                            <div
-                              className="list-row flex-between items-center gap-md"
-                              key={item.id}
-                            >
-                              <div className="flex items-center gap-sm min-w-0">
-                                <span
-                                  className={`dot ${
-                                    String(item.status).toUpperCase() === "COMPLETED"
-                                      ? "dot-success"
-                                      : "dot-muted"
-                                  }`}
-                                />
-                                <span className="text-base">{item.task_name}</span>
-                              </div>
-                              <div className="checklist-meta">
-                                <span className="checklist-due">{item.due || "—"}</span>
-                                <span className="checklist-status">
-                                  <span className={`badge ${getStatusBadgeClass(item.status)}`}>
-                                    {item.status}
-                                  </span>
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        <Pagination {...checklistPagination} onPageChange={setChecklistPage} />
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* ---------- PROFILE VIEW (Includes Separation & Resignation) ---------- */}
-              {activeRoute === "profile" && (
+              {/* ---------- PROFILE VIEW ---------- */}
+              {activeView === "profile" && (
                 <div className="flex-col gap-lg">
                   <div className="card card-padded profile-hero">
                     <div className="flex items-center gap-lg min-w-0">
-                      <div className="avatar avatar-lg">{getInitials(employee.full_name)}</div>
+                      <div className="avatar avatar-lg">
+                        {getInitials(employee.full_name)}
+                      </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-sm flex-wrap">
                           <h2 className="greeting-title">{displayName}</h2>
                           {employmentStatus && (
-                            <span className={`badge ${getStatusBadgeClass(employmentStatus)}`}>
+                            <span
+                              className={`badge ${getStatusBadgeClass(
+                                employmentStatus
+                              )}`}
+                            >
                               {employmentStatus}
                             </span>
                           )}
                         </div>
                         <p className="greeting-sub mt-xs">
-                          {[employee.designation, departmentName].filter(Boolean).join(" · ") ||
-                            "—"}
+                          {[employee.designation, departmentName]
+                            .filter(Boolean)
+                            .join(" · ") || "—"}
                         </p>
                       </div>
                     </div>
@@ -1557,10 +1948,11 @@ const EmployeeDashboard = ({
                   </div>
 
                   <div className="profile-grid">
-                    {/* Left Column */}
                     <div className="profile-stack">
                       <div className="card card-padded">
-                        <h3 className="card-title mb-sm">Employee Profile & Employment</h3>
+                        <h3 className="card-title mb-sm">
+                          Employee Profile & Employment
+                        </h3>
                         {[
                           ["Full Name", employee.full_name || "—"],
                           ["Designation", employee.designation || "—"],
@@ -1573,13 +1965,19 @@ const EmployeeDashboard = ({
                             key={label}
                           >
                             <span className="text-muted">{label}</span>
-                            <span className="font-medium text-main">{value}</span>
+                            <span className="font-medium text-main">
+                              {value}
+                            </span>
                           </div>
                         ))}
                         <div className="list-row flex-between items-center gap-md text-sm">
                           <span className="text-muted">Employment Status</span>
                           {employmentStatus ? (
-                            <span className={`badge ${getStatusBadgeClass(employmentStatus)}`}>
+                            <span
+                              className={`badge ${getStatusBadgeClass(
+                                employmentStatus
+                              )}`}
+                            >
                               {employmentStatus}
                             </span>
                           ) : (
@@ -1590,36 +1988,41 @@ const EmployeeDashboard = ({
 
                       <div className="card card-padded">
                         <h3 className="card-title mb-sm">Reporting Manager</h3>
-                        {manager?.full_name ? (
+                        {reportingTo?.full_name ? (
                           <div className="manager-box">
                             <div className="avatar avatar-navy">
-                              {getInitials(manager.full_name)}
+                              {getInitials(reportingTo.full_name)}
                             </div>
                             <div className="min-w-0">
                               <div className="text-base font-semibold text-main">
-                                {manager.full_name}
+                                {reportingTo.full_name}
                               </div>
-                              {manager.designation && (
-                                <div className="text-xs text-muted">{manager.designation}</div>
+                              {reportingTo.designation && (
+                                <div className="text-xs text-muted">
+                                  {reportingTo.designation}
+                                </div>
                               )}
-                              {manager.email && (
+                              {reportingTo.email && (
                                 <div className="text-xs text-secondary mt-xs">
-                                  {manager.email}
+                                  {reportingTo.email}
                                 </div>
                               )}
                             </div>
                           </div>
                         ) : (
-                          <p className="text-sm text-muted">No reporting manager assigned.</p>
+                          <p className="text-sm text-muted">
+                            No reporting manager assigned.
+                          </p>
                         )}
                       </div>
                     </div>
 
-                    {/* Right Column */}
                     <div className="profile-stack">
                       <div className="card card-padded">
                         <div className="flex-between items-center gap-md mb-sm">
-                          <h3 className="card-title">Contact & Emergency Details</h3>
+                          <h3 className="card-title">
+                            Contact & Emergency Details
+                          </h3>
                           {!isEditingContact && (
                             <button
                               type="button"
@@ -1658,7 +2061,9 @@ const EmployeeDashboard = ({
                               </span>
                             </div>
                             <div className="list-row flex-between items-center gap-md text-sm">
-                              <span className="text-muted">Emergency Contact</span>
+                              <span className="text-muted">
+                                Emergency Contact
+                              </span>
                               <span className="font-medium text-main">
                                 {contactProfile.emergency_contact_name || "—"}
                               </span>
@@ -1671,14 +2076,22 @@ const EmployeeDashboard = ({
                             </div>
                           </>
                         ) : (
-                          <form className="flex-col gap-md" onSubmit={handleContactSave}>
-                            {contactError && <div className="form-error">{contactError}</div>}
+                          <form
+                            className="flex-col gap-md"
+                            onSubmit={handleContactSave}
+                          >
+                            {contactError && (
+                              <div className="form-error">{contactError}</div>
+                            )}
                             <div className="form-group">
-                              <label className="form-label" htmlFor="prof-phone">
+                              <label
+                                className="form-label"
+                                htmlFor="emp-prof-phone"
+                              >
                                 Phone Number
                               </label>
                               <input
-                                id="prof-phone"
+                                id="emp-prof-phone"
                                 type="tel"
                                 className="form-input"
                                 value={contactForm.phone}
@@ -1692,11 +2105,14 @@ const EmployeeDashboard = ({
                               />
                             </div>
                             <div className="form-group">
-                              <label className="form-label" htmlFor="prof-location">
+                              <label
+                                className="form-label"
+                                htmlFor="emp-prof-loc"
+                              >
                                 Location
                               </label>
                               <input
-                                id="prof-location"
+                                id="emp-prof-loc"
                                 type="text"
                                 className="form-input"
                                 value={contactForm.location}
@@ -1710,11 +2126,14 @@ const EmployeeDashboard = ({
                             </div>
                             <div className="form-row-2">
                               <div className="form-group">
-                                <label className="form-label" htmlFor="prof-ec-name">
+                                <label
+                                  className="form-label"
+                                  htmlFor="emp-ec-name"
+                                >
                                   Emergency Contact
                                 </label>
                                 <input
-                                  id="prof-ec-name"
+                                  id="emp-ec-name"
                                   type="text"
                                   className="form-input"
                                   value={contactForm.emergency_contact_name}
@@ -1728,11 +2147,14 @@ const EmployeeDashboard = ({
                                 />
                               </div>
                               <div className="form-group">
-                                <label className="form-label" htmlFor="prof-ec-phone">
+                                <label
+                                  className="form-label"
+                                  htmlFor="emp-ec-phone"
+                                >
                                   Emergency Phone
                                 </label>
                                 <input
-                                  id="prof-ec-phone"
+                                  id="emp-ec-phone"
                                   type="tel"
                                   className="form-input"
                                   value={contactForm.emergency_contact_phone}
@@ -1777,7 +2199,11 @@ const EmployeeDashboard = ({
                             <button
                               type="button"
                               className="btn-icon"
-                              aria-label={payVisible ? "Hide compensation" : "Show compensation"}
+                              aria-label={
+                                payVisible
+                                  ? "Hide compensation"
+                                  : "Show compensation"
+                              }
                               onClick={() => setPayVisible((v) => !v)}
                             >
                               {payVisible ? <Icons.EyeOff /> : <Icons.Eye />}
@@ -1789,7 +2215,10 @@ const EmployeeDashboard = ({
                             <div className="list-row flex-between items-center gap-md text-sm">
                               <span className="text-muted">Latest Pay Period</span>
                               <span className="font-medium text-main">
-                                {formatPayPeriod(latestPayslip.month, latestPayslip.year)}
+                                {formatPayPeriod(
+                                  latestPayslip.month,
+                                  latestPayslip.year
+                                )}
                               </span>
                             </div>
                             <div className="list-row flex-between items-center gap-md text-sm">
@@ -1813,17 +2242,15 @@ const EmployeeDashboard = ({
                             </button>
                           </>
                         ) : (
-                          <p className="text-sm text-muted">No payslips finalized yet.</p>
+                          <p className="text-sm text-muted">
+                            No payslips finalized yet.
+                          </p>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  {/* Separation & Resignation Section inside Profile */}
-                  <section
-                    id="resignation-section"
-                    className="card card-padded resign-zone"
-                  >
+                  <section className="card card-padded resign-zone">
                     <div className="flex-between items-center gap-md flex-wrap mb-md">
                       <div>
                         <div className="flex items-center gap-sm flex-wrap">
@@ -1832,7 +2259,9 @@ const EmployeeDashboard = ({
                           </h3>
                           {activeResignation && (
                             <span
-                              className={`badge ${getStatusBadgeClass(activeResignation.status)}`}
+                              className={`badge ${getStatusBadgeClass(
+                                activeResignation.status
+                              )}`}
                             >
                               {activeResignation.status}
                             </span>
@@ -1856,7 +2285,10 @@ const EmployeeDashboard = ({
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
-                            onClick={() => navigate("checklist")}
+                            onClick={() => {
+                              setInnerTab("checklist");
+                              navigate("overview");
+                            }}
                           >
                             Offboarding Checklist
                           </button>
@@ -1874,7 +2306,10 @@ const EmployeeDashboard = ({
                     </div>
 
                     {resignNotice && (
-                      <div className="alert alert-success mb-md items-center" role="status">
+                      <div
+                        className="alert alert-success mb-md items-center"
+                        role="status"
+                      >
                         <Icons.CheckCircle />
                         <span>{resignNotice}</span>
                         <button
@@ -1888,12 +2323,20 @@ const EmployeeDashboard = ({
                       </div>
                     )}
 
-                    <div className={activeResignation ? "resign-summary-grid mb-md" : "mb-md"}>
+                    <div
+                      className={
+                        activeResignation ? "resign-summary-grid mb-md" : "mb-md"
+                      }
+                    >
                       <div className="kpi-card resign-metric">
                         <span className="kpi-label">Employment Status</span>
                         <div className="kpi-value-wrap">
                           {employmentStatus ? (
-                            <span className={`badge ${getStatusBadgeClass(employmentStatus)}`}>
+                            <span
+                              className={`badge ${getStatusBadgeClass(
+                                employmentStatus
+                              )}`}
+                            >
                               {employmentStatus}
                             </span>
                           ) : (
@@ -1907,7 +2350,9 @@ const EmployeeDashboard = ({
                         <div className="kpi-card resign-metric">
                           <span className="kpi-label">Days Until LWD</span>
                           <div className="kpi-value-wrap">
-                            <span className="kpi-value">{getDaysUntil(effectiveLwd)}</span>
+                            <span className="kpi-value">
+                              {getDaysUntil(effectiveLwd)}
+                            </span>
                           </div>
                           <span className="kpi-meta">
                             Target: {formatShortDate(effectiveLwd)}
@@ -1921,32 +2366,31 @@ const EmployeeDashboard = ({
                         <Icons.Info />
                         <span>
                           Submitting a resignation notifies{" "}
-                          <strong>{manager?.full_name || "your reporting manager"}</strong> and
-                          HR. Approval stages and final last working day are managed by your
-                          manager and HR; you can withdraw while the request is still pending.
+                          <strong>
+                            {reportingTo?.full_name || "your manager"}
+                          </strong>{" "}
+                          and HR.
                         </span>
                       </div>
                     ) : (
                       <>
-                        <p className="text-xs text-muted mb-md">
-                          Submitted {formatShortDate(activeResignation.resignation_date)} · Last
-                          updated {formatShortDate(activeResignation.updated_at)}
-                        </p>
-
                         <div className="stepper mb-md">
-                          {getResignationSteps(activeResignation.status).map((step, index) => (
-                            <div className={`step ${step.state}`} key={step.label}>
-                              <div className="step-indicator">{index + 1}</div>
-                              <div className="step-content">
-                                <div className="step-title">{step.label}</div>
-                                <div className="step-desc">{step.desc}</div>
+                          {getResignationSteps(activeResignation.status).map(
+                            (step, index) => (
+                              <div
+                                className={`step ${step.state}`}
+                                key={step.label}
+                              >
+                                <div className="step-indicator">{index + 1}</div>
+                                <div>
+                                  <div className="step-title">{step.label}</div>
+                                  <div className="step-desc">{step.desc}</div>
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            )
+                          )}
                         </div>
-
                         <hr className="divider" />
-
                         <div className="resign-summary-grid text-sm">
                           <div className="flex-between items-center gap-md">
                             <span className="text-muted">Reason Category</span>
@@ -1957,40 +2401,12 @@ const EmployeeDashboard = ({
                           <div className="flex-between items-center gap-md">
                             <span className="text-muted">Requested LWD</span>
                             <span className="font-medium text-main">
-                              {formatShortDate(activeResignation.requested_last_working_day)}
-                            </span>
-                          </div>
-                          <div className="flex-between items-center gap-md">
-                            <span className="text-muted">Confirmed LWD</span>
-                            <span className="font-medium text-main">
-                              {activeResignation.approved_last_working_day
-                                ? formatShortDate(activeResignation.approved_last_working_day)
-                                : "Pending HR confirmation"}
-                            </span>
-                          </div>
-                          <div className="flex-between items-center gap-md">
-                            <span className="text-muted">Early Release</span>
-                            <span className="font-medium text-main">
-                              {activeResignation.is_early_release_requested ? "Requested" : "No"}
+                              {formatShortDate(
+                                activeResignation.requested_last_working_day
+                              )}
                             </span>
                           </div>
                         </div>
-
-                        {activeResignation.comments && (
-                          <div className="mt-md">
-                            <div className="form-label mb-sm">Employee Remarks</div>
-                            <p className="text-sm text-secondary">{activeResignation.comments}</p>
-                          </div>
-                        )}
-
-                        {activeResignation.handover_notes && (
-                          <div className="mt-md">
-                            <div className="form-label mb-sm">Handover Notes</div>
-                            <p className="text-sm text-secondary">
-                              {activeResignation.handover_notes}
-                            </p>
-                          </div>
-                        )}
                       </>
                     )}
                   </section>
@@ -2008,108 +2424,120 @@ const EmployeeDashboard = ({
             className="modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="leave-modal-title"
+            aria-labelledby="emp-leave-title"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
-              <h3 id="leave-modal-title" className="card-title">
+              <h3 id="emp-leave-title" className="card-title">
                 Apply for Leave
               </h3>
-              <button type="button" className="modal-close" aria-label="Close" onClick={closeModal}>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Close"
+                onClick={closeModal}
+              >
                 ×
               </button>
             </div>
-
             <form onSubmit={handleLeaveSubmit}>
               <div className="modal-body">
                 {formError && <div className="form-error">{formError}</div>}
-
                 {!hasLeaveBalances && (
                   <div className="form-hint">
-                    Leave types have not loaded yet. Connect your leave balances endpoint before
-                    submitting.
+                    Leave types have not loaded yet. Connect your leave balances
+                    endpoint before submitting.
                   </div>
                 )}
-
                 <div className="form-group">
-                  <label className="form-label" htmlFor="leave-type">
+                  <label className="form-label" htmlFor="emp-leave-type">
                     Leave Type
                   </label>
                   <select
-                    id="leave-type"
+                    id="emp-leave-type"
                     className="form-select"
                     value={leaveForm.leave_type_id}
                     disabled={!hasLeaveBalances}
                     onChange={(e) =>
-                      setLeaveForm((prev) => ({ ...prev, leave_type_id: e.target.value }))
+                      setLeaveForm((prev) => ({
+                        ...prev,
+                        leave_type_id: e.target.value,
+                      }))
                     }
                   >
                     {leaveBalances.map((lb) => (
                       <option key={lb.leave_type_id} value={lb.leave_type_id}>
-                        {lb.name} ({Math.max(0, (lb.allocated ?? 0) - (lb.used ?? 0))} left)
+                        {lb.name} (
+                        {Math.max(0, (lb.allocated ?? 0) - (lb.used ?? 0))}{" "}
+                        left)
                       </option>
                     ))}
                   </select>
                 </div>
-
                 <div className="form-row-2">
                   <div className="form-group">
-                    <label className="form-label" htmlFor="leave-start">
+                    <label className="form-label" htmlFor="emp-leave-start">
                       Start Date
                     </label>
                     <input
-                      id="leave-start"
+                      id="emp-leave-start"
                       type="date"
                       className="form-input"
                       value={leaveForm.start_date}
                       onChange={(e) =>
-                        setLeaveForm((prev) => ({ ...prev, start_date: e.target.value }))
+                        setLeaveForm((prev) => ({
+                          ...prev,
+                          start_date: e.target.value,
+                        }))
                       }
                       required
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label" htmlFor="leave-end">
+                    <label className="form-label" htmlFor="emp-leave-end">
                       End Date
                     </label>
                     <input
-                      id="leave-end"
+                      id="emp-leave-end"
                       type="date"
                       className="form-input"
                       min={leaveForm.start_date || undefined}
                       value={leaveForm.end_date}
                       onChange={(e) =>
-                        setLeaveForm((prev) => ({ ...prev, end_date: e.target.value }))
+                        setLeaveForm((prev) => ({
+                          ...prev,
+                          end_date: e.target.value,
+                        }))
                       }
                       required
                     />
                   </div>
                 </div>
-
                 {computedLeaveDays > 0 && (
                   <p className="text-xs text-muted">
                     Total requested: <strong>{computedLeaveDays}</strong>{" "}
                     {computedLeaveDays === 1 ? "day" : "days"}
                   </p>
                 )}
-
                 <div className="form-group">
-                  <label className="form-label" htmlFor="leave-reason">
+                  <label className="form-label" htmlFor="emp-leave-reason">
                     Reason
                   </label>
                   <textarea
-                    id="leave-reason"
+                    id="emp-leave-reason"
                     className="form-textarea"
                     placeholder="Briefly describe your leave request..."
                     value={leaveForm.reason}
                     onChange={(e) =>
-                      setLeaveForm((prev) => ({ ...prev, reason: e.target.value }))
+                      setLeaveForm((prev) => ({
+                        ...prev,
+                        reason: e.target.value,
+                      }))
                     }
                     required
                   />
                 </div>
               </div>
-
               <div className="modal-footer">
                 <button
                   type="button"
@@ -2139,33 +2567,39 @@ const EmployeeDashboard = ({
             className="modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="expense-modal-title"
+            aria-labelledby="emp-expense-title"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
-              <h3 id="expense-modal-title" className="card-title">
+              <h3 id="emp-expense-title" className="card-title">
                 Submit Expense Claim
               </h3>
-              <button type="button" className="modal-close" aria-label="Close" onClick={closeModal}>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Close"
+                onClick={closeModal}
+              >
                 ×
               </button>
             </div>
-
             <form onSubmit={handleExpenseSubmit}>
               <div className="modal-body">
                 {formError && <div className="form-error">{formError}</div>}
-
                 <div className="form-row-2">
                   <div className="form-group">
-                    <label className="form-label" htmlFor="expense-category">
+                    <label className="form-label" htmlFor="emp-exp-cat">
                       Category
                     </label>
                     <select
-                      id="expense-category"
+                      id="emp-exp-cat"
                       className="form-select"
                       value={expenseForm.category}
                       onChange={(e) =>
-                        setExpenseForm((prev) => ({ ...prev, category: e.target.value }))
+                        setExpenseForm((prev) => ({
+                          ...prev,
+                          category: e.target.value,
+                        }))
                       }
                     >
                       {EXPENSE_CATEGORIES.map((cat) => (
@@ -2175,13 +2609,12 @@ const EmployeeDashboard = ({
                       ))}
                     </select>
                   </div>
-
                   <div className="form-group">
-                    <label className="form-label" htmlFor="expense-amount">
+                    <label className="form-label" htmlFor="emp-exp-amt">
                       Amount (INR)
                     </label>
                     <input
-                      id="expense-amount"
+                      id="emp-exp-amt"
                       type="number"
                       min="1"
                       step="0.01"
@@ -2189,51 +2622,57 @@ const EmployeeDashboard = ({
                       placeholder="0.00"
                       value={expenseForm.amount}
                       onChange={(e) =>
-                        setExpenseForm((prev) => ({ ...prev, amount: e.target.value }))
+                        setExpenseForm((prev) => ({
+                          ...prev,
+                          amount: e.target.value,
+                        }))
                       }
                       required
                     />
                   </div>
                 </div>
-
                 <div className="form-group">
-                  <label className="form-label" htmlFor="expense-date">
+                  <label className="form-label" htmlFor="emp-exp-date">
                     Expense Date
                   </label>
                   <input
-                    id="expense-date"
+                    id="emp-exp-date"
                     type="date"
                     className="form-input"
                     value={expenseForm.expense_date}
                     onChange={(e) =>
-                      setExpenseForm((prev) => ({ ...prev, expense_date: e.target.value }))
+                      setExpenseForm((prev) => ({
+                        ...prev,
+                        expense_date: e.target.value,
+                      }))
                     }
                     required
                   />
                 </div>
-
                 <div className="form-group">
-                  <label className="form-label" htmlFor="expense-desc">
+                  <label className="form-label" htmlFor="emp-exp-desc">
                     Description
                   </label>
                   <textarea
-                    id="expense-desc"
+                    id="emp-exp-desc"
                     className="form-textarea"
                     placeholder="What was this expense for?"
                     value={expenseForm.description}
                     onChange={(e) =>
-                      setExpenseForm((prev) => ({ ...prev, description: e.target.value }))
+                      setExpenseForm((prev) => ({
+                        ...prev,
+                        description: e.target.value,
+                      }))
                     }
                     required
                   />
                 </div>
-
                 <div className="form-group">
-                  <label className="form-label" htmlFor="expense-receipt">
+                  <label className="form-label" htmlFor="emp-exp-receipt">
                     Receipt (optional)
                   </label>
                   <input
-                    id="expense-receipt"
+                    id="emp-exp-receipt"
                     type="file"
                     accept=".pdf,.png,.jpg,.jpeg"
                     className="form-input"
@@ -2246,7 +2685,6 @@ const EmployeeDashboard = ({
                   />
                 </div>
               </div>
-
               <div className="modal-footer">
                 <button
                   type="button"
@@ -2256,7 +2694,11 @@ const EmployeeDashboard = ({
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={isSubmitting}
+                >
                   {isSubmitting ? "Submitting..." : "Submit Expense Claim"}
                 </button>
               </div>
@@ -2272,29 +2714,32 @@ const EmployeeDashboard = ({
             className="modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="resign-modal-title"
+            aria-labelledby="emp-resign-title"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
-              <h3 id="resign-modal-title" className="card-title text-danger">
+              <h3 id="emp-resign-title" className="card-title text-danger">
                 Submit Resignation
               </h3>
-              <button type="button" className="modal-close" aria-label="Close" onClick={closeModal}>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Close"
+                onClick={closeModal}
+              >
                 ×
               </button>
             </div>
-
             <form onSubmit={handleResignSubmit}>
               <div className="modal-body">
                 {formError && <div className="form-error">{formError}</div>}
-
                 <div className="form-row-2">
                   <div className="form-group">
-                    <label className="form-label" htmlFor="resign-date">
+                    <label className="form-label" htmlFor="emp-resign-date">
                       Resignation Date
                     </label>
                     <input
-                      id="resign-date"
+                      id="emp-resign-date"
                       type="date"
                       className="form-input"
                       value={resignForm.resignation_date}
@@ -2307,35 +2752,39 @@ const EmployeeDashboard = ({
                       required
                     />
                   </div>
-
                   <div className="form-group">
-                    <label className="form-label" htmlFor="resign-lwd">
+                    <label className="form-label" htmlFor="emp-resign-lwd">
                       Requested Last Working Day
                     </label>
                     <input
-                      id="resign-lwd"
+                      id="emp-resign-lwd"
                       type="date"
                       className="form-input"
                       min={resignForm.resignation_date || undefined}
                       value={resignForm.requested_lwd}
                       onChange={(e) =>
-                        setResignForm((prev) => ({ ...prev, requested_lwd: e.target.value }))
+                        setResignForm((prev) => ({
+                          ...prev,
+                          requested_lwd: e.target.value,
+                        }))
                       }
                       required
                     />
                   </div>
                 </div>
-
                 <div className="form-group">
-                  <label className="form-label" htmlFor="resign-reason">
+                  <label className="form-label" htmlFor="emp-resign-reason">
                     Reason Category
                   </label>
                   <select
-                    id="resign-reason"
+                    id="emp-resign-reason"
                     className="form-select"
                     value={resignForm.reason_category}
                     onChange={(e) =>
-                      setResignForm((prev) => ({ ...prev, reason_category: e.target.value }))
+                      setResignForm((prev) => ({
+                        ...prev,
+                        reason_category: e.target.value,
+                      }))
                     }
                   >
                     {RESIGNATION_REASONS.map((reason) => (
@@ -2345,54 +2794,59 @@ const EmployeeDashboard = ({
                     ))}
                   </select>
                 </div>
-
                 <div className="form-group">
-                  <label className="form-label" htmlFor="resign-comments">
+                  <label className="form-label" htmlFor="emp-resign-comments">
                     Resignation Note / Comments
                   </label>
                   <textarea
-                    id="resign-comments"
+                    id="emp-resign-comments"
                     className="form-textarea"
                     placeholder="Share your reason and transition plan..."
                     value={resignForm.comments}
                     onChange={(e) =>
-                      setResignForm((prev) => ({ ...prev, comments: e.target.value }))
+                      setResignForm((prev) => ({
+                        ...prev,
+                        comments: e.target.value,
+                      }))
                     }
                     required
                   />
                 </div>
-
                 <div className="form-group">
-                  <label className="form-label" htmlFor="resign-handover">
+                  <label className="form-label" htmlFor="emp-resign-handover">
                     Handover Notes (optional)
                   </label>
                   <textarea
-                    id="resign-handover"
+                    id="emp-resign-handover"
                     className="form-textarea"
-                    placeholder="Ongoing projects, repositories, or key contacts..."
+                    placeholder="Ongoing tasks, documentation links, or owners..."
                     value={resignForm.handover_notes}
                     onChange={(e) =>
-                      setResignForm((prev) => ({ ...prev, handover_notes: e.target.value }))
+                      setResignForm((prev) => ({
+                        ...prev,
+                        handover_notes: e.target.value,
+                      }))
                     }
                   />
                 </div>
-
-                <label className="checkbox-row" htmlFor="resign-confirm">
+                <label className="checkbox-row" htmlFor="emp-resign-confirm">
                   <input
-                    id="resign-confirm"
+                    id="emp-resign-confirm"
                     type="checkbox"
                     checked={resignForm.confirmed}
                     onChange={(e) =>
-                      setResignForm((prev) => ({ ...prev, confirmed: e.target.checked }))
+                      setResignForm((prev) => ({
+                        ...prev,
+                        confirmed: e.target.checked,
+                      }))
                     }
                   />
                   <span>
-                    I understand this initiates a formal resignation request and notifies my
-                    reporting manager and HR.
+                    I understand this initiates a formal resignation request and
+                    notifies my manager and HR.
                   </span>
                 </label>
               </div>
-
               <div className="modal-footer">
                 <button
                   type="button"
@@ -2402,8 +2856,14 @@ const EmployeeDashboard = ({
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-danger" disabled={isSubmitting}>
-                  {isSubmitting ? "Submitting..." : "Confirm & Submit Resignation"}
+                <button
+                  type="submit"
+                  className="btn btn-danger"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? "Submitting..."
+                    : "Confirm & Submit Resignation"}
                 </button>
               </div>
             </form>
@@ -2418,31 +2878,35 @@ const EmployeeDashboard = ({
             className="modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="withdraw-modal-title"
+            aria-labelledby="emp-withdraw-title"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
-              <h3 id="withdraw-modal-title" className="card-title">
+              <h3 id="emp-withdraw-title" className="card-title">
                 Withdraw Resignation
               </h3>
-              <button type="button" className="modal-close" aria-label="Close" onClick={closeModal}>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Close"
+                onClick={closeModal}
+              >
                 ×
               </button>
             </div>
-
             <form onSubmit={handleWithdrawSubmit}>
               <div className="modal-body">
                 {formError && <div className="form-error">{formError}</div>}
                 <p className="text-sm text-secondary">
-                  This will cancel your pending resignation request and restore your status to{" "}
-                  <strong>ACTIVE</strong>.
+                  This cancels your pending resignation request and restores your
+                  status to <strong>ACTIVE</strong>.
                 </p>
                 <div className="form-group">
-                  <label className="form-label" htmlFor="withdraw-reason">
+                  <label className="form-label" htmlFor="emp-withdraw-reason">
                     Reason for Withdrawal (optional)
                   </label>
                   <textarea
-                    id="withdraw-reason"
+                    id="emp-withdraw-reason"
                     className="form-textarea"
                     placeholder="Add a brief note for your manager and HR..."
                     value={withdrawReason}
@@ -2450,7 +2914,6 @@ const EmployeeDashboard = ({
                   />
                 </div>
               </div>
-
               <div className="modal-footer">
                 <button
                   type="button"
@@ -2460,7 +2923,11 @@ const EmployeeDashboard = ({
                 >
                   Keep Request
                 </button>
-                <button type="submit" className="btn btn-navy" disabled={isSubmitting}>
+                <button
+                  type="submit"
+                  className="btn btn-navy"
+                  disabled={isSubmitting}
+                >
                   {isSubmitting ? "Withdrawing..." : "Withdraw Resignation"}
                 </button>
               </div>
@@ -2476,21 +2943,26 @@ const EmployeeDashboard = ({
             className="modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="logout-modal-title"
+            aria-labelledby="emp-logout-title"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
-              <h3 id="logout-modal-title" className="card-title">
+              <h3 id="emp-logout-title" className="card-title">
                 Log out of CoreHR?
               </h3>
-              <button type="button" className="modal-close" aria-label="Close" onClick={closeModal}>
+              <button
+                type="button"
+                className="modal-close"
+                aria-label="Close"
+                onClick={closeModal}
+              >
                 ×
               </button>
             </div>
             <div className="modal-body">
               <p className="text-sm text-secondary">
-                You are signed in as <strong>{displayName}</strong>. You will need to sign in
-                again to access your dashboard.
+                You are signed in as <strong>{displayName}</strong>. You will
+                need to sign in again to access your portal.
               </p>
             </div>
             <div className="modal-footer">
@@ -2503,7 +2975,7 @@ const EmployeeDashboard = ({
                 Cancel
               </button>
               <button
-                type="submit"
+                type="button"
                 className="btn btn-danger"
                 disabled={isSubmitting}
                 onClick={handleConfirmLogout}
