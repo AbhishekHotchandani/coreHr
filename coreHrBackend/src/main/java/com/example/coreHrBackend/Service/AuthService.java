@@ -1,5 +1,8 @@
 package com.example.coreHrBackend.Service;
 
+import com.example.coreHrBackend.Repository.EmployeeRepository;
+import com.example.coreHrBackend.Repository.LeaveBalanceRepository;
+import java.time.LocalDate;
 import com.example.coreHrBackend.DTO.SignupRequestDTO;
 import com.example.coreHrBackend.Exceptions.InvalidRequestException;
 import com.example.coreHrBackend.Exceptions.ResourceNotFoundException;
@@ -29,6 +32,8 @@ public class AuthService {
 
     private final AuthRepository authRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmployeeRepository employeeRepository;
+    private final LeaveBalanceRepository leaveBalanceRepository;
 
     public long getCurrentUserId(UserDetails userDetails) {
         if (userDetails == null || isBlank(userDetails.getUsername())) {
@@ -76,6 +81,12 @@ public class AuthService {
         }
         String deptName = request.getDeptName().trim();
 
+        if (email.length() > 150 || deptName.length() > 100 || request.getName().trim().length() > 150
+                || (request.getContact() != null && request.getContact().trim().length() > 20)
+                || (request.getDesignation() != null && request.getDesignation().trim().length() > 100)) {
+            throw new InvalidRequestException("One or more fields are too long");
+        }
+
         if (authRepository.existsByEmail(email)) {
             throw new UserAlreadyExistException();
         }
@@ -102,6 +113,10 @@ public class AuthService {
 
         String employeeCode = String.format("EMP-%04d", userId);
 
+        for (int i = 1; employeeRepository.existsByEmployeeCode(employeeCode); i++) {
+            employeeCode = String.format("EMP-%04d-%d", userId, i);
+        }
+
         authRepository.createEmployee(
                 userId,
                 employeeCode,
@@ -112,6 +127,11 @@ public class AuthService {
                 request.getDesignation() != null ? request.getDesignation().trim() : null,
                 request.getJoiningDate()
         );
+
+        long employeeId = employeeRepository.findEmployeeIdByUserId(userId)
+                .orElseThrow(() -> new IllegalStateException("Employee not created"));
+        employeeRepository.seedChecklistFromTemplates(employeeId, "ONBOARDING", null);
+        leaveBalanceRepository.initializeDefaultBalances(employeeId, LocalDate.now().getYear());
     }
 
     public Map<String, Object> getCurrentUserProfile(String email, List<String> roles) {

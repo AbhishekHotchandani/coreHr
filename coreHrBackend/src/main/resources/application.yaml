@@ -10,7 +10,7 @@ spring:
     host: smtp.gmail.com
     port: 587
     username: 10a40abhishekhotchandani@gmail.com
-    password: kwka ofdv kleg fbhk
+    password: ${MAIL_PASSWORD}
     properties:
       mail:
         smtp:

@@ -67,13 +67,15 @@ public class ManagerService {
         dashboard.put("directCount", directReports.size());
         dashboard.put("subtreeCount", subtree.size());
         dashboard.put("pendingCount", pendingLeaveApprovals.size() + pendingExpenseApprovals.size());
-        dashboard.put("directReports", directReports);
-        dashboard.put("orgTree", buildOrgTree(managerEmployeeId, subtree));
-        dashboard.put("pendingLeaveApprovals", pendingLeaveApprovals);
-        dashboard.put("pendingExpenseApprovals", pendingExpenseApprovals);
+
         dashboard.put("teamExpenses", teamExpenses);
         dashboard.put("teamCalendar", teamCalendar);
         dashboard.put("teamActivity", teamActivity);
+        dashboard.put("teamMembers", directReports);
+        dashboard.put("teamLeaveApprovals", pendingLeaveApprovals);
+        dashboard.put("teamExpenseApprovals", pendingExpenseApprovals);
+
+
 
         log.info("Loaded manager dashboard for managerEmployeeId={} scope={} direct={} subtree={}",
                 managerEmployeeId, useSubtree ? "SUBTREE" : "DIRECT", directReports.size(), subtree.size());
@@ -150,7 +152,7 @@ public class ManagerService {
             leaveBalanceRepository.restoreUsed(targetEmployeeId, leaveTypeId, startDate.getYear(), totalDays);
         }
 
-        managerRepository.insertLeaveApproval(leaveRequestId, actorUserId, action, remarks);
+        managerRepository.insertLeaveApproval(leaveRequestId, getManagerEmployeeId(actorUserId), action, remarks);
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("leaveRequestId", leaveRequestId);
@@ -181,7 +183,7 @@ public class ManagerService {
             throw new InvalidRequestException("Expense claim is already processed");
         }
 
-        managerRepository.insertExpenseApproval(expenseId, actorUserId, action, remarks);
+        managerRepository.insertExpenseApproval(expenseId, getManagerEmployeeId(actorUserId), action, remarks);
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("expenseId", expenseId);
@@ -237,6 +239,9 @@ public class ManagerService {
     }
 
     private void authorizeDecision(long actorUserId, long targetEmployeeId) {
+        if (employeeRepository.isUserOwnerOfEmployee(actorUserId, targetEmployeeId)) {
+            throw new UnAuthorisedException("You cannot approve or reject your own request");
+        }
         if (employeeRepository.hasAnyRole(actorUserId, "HR", "ADMIN")) {
             return;
         }
@@ -252,6 +257,11 @@ public class ManagerService {
             throw new InvalidRequestException("action is required (APPROVED or REJECTED)");
         }
         String normalized = dto.getAction().trim().toUpperCase();
+        normalized = switch (normalized) {
+            case "APPROVE", "ACCEPT", "ACCEPTED" -> "APPROVED";
+            case "REJECT" -> "REJECTED";
+            default -> normalized;
+        };
         if (!ALLOWED_DECISIONS.contains(normalized)) {
             throw new InvalidRequestException("Invalid action: " + dto.getAction() + ". Allowed: APPROVED, REJECTED");
         }

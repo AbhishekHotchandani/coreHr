@@ -84,6 +84,10 @@ public class EmployeeService {
             throw new InvalidRequestException("Profile update payload is required");
         }
 
+        if (dto.getPhone() != null && dto.getPhone().trim().length() > 20) {
+            throw new InvalidRequestException("Phone must be at most 20 characters");
+        }
+
         int updated = employeeRepository.updateSelfServiceProfile(
                 userId,
                 dto.getPhone() != null ? dto.getPhone().trim() : null,
@@ -125,6 +129,10 @@ public class EmployeeService {
 
         if (employeeRepository.existsByUserId(dto.getUserId())) {
             throw new InvalidRequestException("Employee record already exists for userId " + dto.getUserId());
+        }
+
+        if (dto.getManagerId() != null && !employeeRepository.existsById(dto.getManagerId())) {
+            throw new InvalidRequestException("Manager not found: " + dto.getManagerId());
         }
 
         long employeeId = employeeRepository.insertEmployee(
@@ -230,6 +238,7 @@ public class EmployeeService {
         employeeRepository.updateEmploymentStatus(targetEmployeeId, "OFFBOARDED");
         employeeRepository.seedChecklistFromTemplates(targetEmployeeId, "OFFBOARDING", null);
         employeeRepository.reverseOpenOnboardingItems(targetEmployeeId, note);
+        employeeRepository.deactivateUser(targetEmployeeId);
 
         auditLogRepository.record(
                 actorUserId,

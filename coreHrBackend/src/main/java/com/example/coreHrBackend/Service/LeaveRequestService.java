@@ -1,5 +1,6 @@
 package com.example.coreHrBackend.Service;
 
+import org.springframework.transaction.annotation.Isolation;
 import com.example.coreHrBackend.DTO.LeaveRequestCreateDTO;
 import com.example.coreHrBackend.Exceptions.InvalidRequestException;
 import com.example.coreHrBackend.Exceptions.ResourceNotFoundException;
@@ -43,7 +44,7 @@ public class LeaveRequestService {
         return leaveRequestRepository.findByEmployeeId(employeeId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> applyLeave(long userId, LeaveRequestCreateDTO dto) {
         validate(dto);
         long employeeId = getEmployeeId(userId);
@@ -55,6 +56,8 @@ public class LeaveRequestService {
             throw new InvalidRequestException("Leave request must be within a single calendar year");
         }
 
+        employeeRepository.lockEmployee(employeeId);
+
         if (leaveRequestRepository.hasOverlappingRequest(employeeId, dto.getStartDate(), dto.getEndDate())) {
             throw new InvalidRequestException("You already have a pending or approved leave overlapping these dates");
         }
@@ -63,6 +66,11 @@ public class LeaveRequestService {
                 ChronoUnit.DAYS.between(dto.getStartDate(), dto.getEndDate()) + 1
         );
         int year = dto.getStartDate().getYear();
+
+        int currentYear = LocalDate.now().getYear();
+        if (year == currentYear || year == currentYear + 1) {
+            leaveBalanceRepository.initializeDefaultBalances(employeeId, year);
+        }
 
         BigDecimal remaining = leaveBalanceRepository.findRemainingBalance(employeeId, dto.getLeaveTypeId(), year)
                 .orElseThrow(() -> new InvalidRequestException("Leave balance not initialized for year " + year));

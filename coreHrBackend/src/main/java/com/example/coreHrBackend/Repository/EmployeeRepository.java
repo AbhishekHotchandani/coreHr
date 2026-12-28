@@ -114,7 +114,7 @@ public class EmployeeRepository {
     }
 
     public int updateSelfServiceProfile(long userId, String phone, LocalDate dateOfBirth) {
-        String sql = "UPDATE employees SET phone = ?, date_of_birth = ? " +
+        String sql = "UPDATE employees SET phone = COALESCE(?, phone), date_of_birth = COALESCE(?, date_of_birth) " +
                 "WHERE user_id = ? AND active_yn = TRUE";
         return jdbcTemplate.update(
                 sql,
@@ -219,7 +219,7 @@ public class EmployeeRepository {
                 "JOIN checklist_templates ct ON ct.id = ec.template_id " +
                 "SET ec.status = 'REVERSED', ec.remarks = ?, ec.completed_at = NULL " +
                 "WHERE ec.employee_id = ? AND ct.lifecycle_type = 'ONBOARDING' " +
-                "AND ec.status <> 'REVERSED' AND ec.active_yn = TRUE";
+                "AND ec.status NOT IN ('REVERSED', 'COMPLETED') AND ec.active_yn = TRUE";
         return jdbcTemplate.update(sql, reason, employeeId);
     }
 
@@ -275,5 +275,20 @@ public class EmployeeRepository {
         } else {
             ps.setLong(index, value);
         }
+    }
+
+    public void deactivateUser(long employeeId) {
+        jdbcTemplate.update("UPDATE users u JOIN employees e ON e.user_id = u.id " +
+                "SET u.active_yn = FALSE WHERE e.id = ?", employeeId);
+    }
+
+    public boolean existsByEmployeeCode(String code) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM employees WHERE employee_code = ?", Integer.class, code);
+        return count != null && count > 0;
+    }
+
+    public void lockEmployee(long employeeId) {
+        jdbcTemplate.queryForList("SELECT id FROM employees WHERE id = ? FOR UPDATE", employeeId);
     }
 }

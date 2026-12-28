@@ -82,6 +82,15 @@ public class ExpenseClaimService {
         if (dto.getAmount() == null || dto.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidRequestException("amount must be greater than 0");
         }
+        if (dto.getAmount().compareTo(new BigDecimal("0.01")) < 0
+                || dto.getAmount().stripTrailingZeros().scale() > 2
+                || dto.getAmount().compareTo(new BigDecimal("9999999999.99")) > 0) {
+            throw new InvalidRequestException("amount must be between 0.01 and 9999999999.99, with at most 2 decimals");
+        }
+        if (dto.getCategory().trim().length() > 50
+                || (dto.getReceiptUrl() != null && dto.getReceiptUrl().trim().length() > 500)) {
+            throw new InvalidRequestException("category or receiptUrl is too long");
+        }
         if (dto.getExpenseDate() == null) {
             throw new InvalidRequestException("expenseDate is required");
         }

@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS leave_approvals (
   updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   active_yn        BOOLEAN NOT NULL DEFAULT TRUE,
   FOREIGN KEY (leave_request_id) REFERENCES leave_requests(id),
-  FOREIGN KEY (approver_id) REFERENCES users(id)
+  FOREIGN KEY (approver_id) REFERENCES employees(id)
 );
 
 CREATE TABLE IF NOT EXISTS expense_claims (
@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS expense_approvals (
   updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   active_yn   BOOLEAN NOT NULL DEFAULT TRUE,
   FOREIGN KEY (expense_id) REFERENCES expense_claims(id),
-  FOREIGN KEY (approver_id) REFERENCES users(id)
+  FOREIGN KEY (approver_id) REFERENCES employees(id)
 );
 
 CREATE TABLE IF NOT EXISTS expense_payments (

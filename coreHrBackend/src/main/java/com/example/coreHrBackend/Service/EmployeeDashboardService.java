@@ -80,6 +80,9 @@ public class EmployeeDashboardService {
         BigDecimal availableLeave = BigDecimal.ZERO;
 
         if (employeeId != null) {
+            if (targetYear == LocalDate.now().getYear()) {
+                leaveBalanceRepository.initializeDefaultBalances(employeeId, targetYear);
+            }
             leaveBalances = leaveBalanceRepository.findByEmployeeAndYear(employeeId, targetYear);
             availableLeave = leaveBalances.stream()
                     .map(row -> (BigDecimal) row.get("remaining"))
