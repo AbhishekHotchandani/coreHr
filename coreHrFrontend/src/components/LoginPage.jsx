@@ -4,14 +4,13 @@ import "../styles/LoginPage.css";
 
 const API_URL = "http://localhost:8080";
 
-const LoginPage = ({ onLogin, onNavigateToSignUp }) => {
+const LoginPage = ({ onLogin }) => {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
-    rememberMe: false,
   });
   const [error, setError] = useState("");
-const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, type, value, checked } = e.target;
@@ -21,40 +20,40 @@ const [loading, setLoading] = useState(false);
     }));
   };
 
- const handleSubmit = async (e) => {
-  e.preventDefault();
-  setError("");
-  setLoading(true);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
 
-  try {
-    const response = await fetch(`${API_URL}/login`, {
-      method: "POST",
-      credentials: "include", // session cookie ke liye zaroori
-      body: new URLSearchParams({
-        username: formData.email.trim(),
-        password: formData.password,
-      }),
-    });
+    try {
+      const response = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        credentials: "include",
+        body: new URLSearchParams({
+          username: formData.email.trim().toLowerCase(),
+          password: formData.password,
+        }),
+      });
 
-    if (!response.ok) {
-      setError(
-        response.status === 401
-          ? "Invalid email or password"
-          : "Something went wrong. Please try again."
-      );
-      return;
+      if (!response.ok) {
+        setError(
+          response.status === 401
+            ? "Invalid email or password"
+            : "Something went wrong. Please try again."
+        );
+        return;
+      }
+
+      const data = await response.json(); // { roles: ["HR"] }
+      if (typeof onLogin === "function") {
+        await onLogin(data);
+      }
+    } catch {
+      setError("Cannot connect to server");
+    } finally {
+      setLoading(false);
     }
-
-    const data = await response.json(); // { roles: ["HR"] }
-    if (typeof onLogin === "function") {
-      onLogin(data);
-    }
-  } catch {
-    setError("Cannot connect to server");
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   return (
     <div className="login-wrapper">
@@ -156,12 +155,6 @@ const [loading, setLoading] = useState(false);
                 <label htmlFor="password" className="text-sm font-medium text-dark">
                   Password
                 </label>
-                <a
-                  href="#forgot-password"
-                  className="forgot-link no-underline transition-all"
-                >
-                  Forgot password?
-                </a>
               </div>
               <div className="input-group">
                 <span className="input-icon">
@@ -190,41 +183,19 @@ const [loading, setLoading] = useState(false);
               </div>
             </div>
 
-            <label className="flex items-center gap-sm cursor-pointer mt-1">
-              <input
-                type="checkbox"
-                name="rememberMe"
-                className="custom-checkbox"
-                checked={formData.rememberMe}
-                onChange={handleChange}
-              />
-              <span className="text-sm text-dark">Keep me signed in</span>
-            </label>
             {error && <p className="text-sm" style={{ color: "#dc2626" }}>{error}</p>}
             <button
-  type="submit"
-  disabled={loading}
-  className="submit-btn w-full flex-center gap-sm cursor-pointer transition-all mt-2"
->
-  <span>{loading ? "Signing in..." : "Sign In"}</span>
-  <span>→</span>
-</button>
+              type="submit"
+              disabled={loading}
+              className="submit-btn w-full flex-center gap-sm cursor-pointer transition-all mt-2"
+            >
+              <span>{loading ? "Signing in..." : "Sign In"}</span>
+              <span>→</span>
+            </button>
           </form>
 
           <div className="card-footer flex-center gap-sm">
-            <span>First-time user?</span>
-            <a
-              href="/signup"
-              className="no-underline transition-all font-semibold"
-              onClick={(e) => {
-                if (typeof onNavigateToSignUp === "function") {
-                  e.preventDefault();
-                  onNavigateToSignUp();
-                }
-              }}
-            >
-              Create account
-            </a>
+            <span>Accounts are created by HR. Contact your administrator for access.</span>
           </div>
         </div>
       </div>

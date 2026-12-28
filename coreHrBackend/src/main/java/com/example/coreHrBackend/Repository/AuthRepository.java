@@ -1,6 +1,7 @@
 package com.example.coreHrBackend.Repository;
 
 import com.example.coreHrBackend.Model.User;
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -16,13 +17,10 @@ import java.util.List;
 import java.util.Map;
 
 @Repository
+@RequiredArgsConstructor
 public class AuthRepository {
 
     private final JdbcTemplate jdbcTemplate;
-
-    public AuthRepository(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
 
     public User findByEmail(String email) {
         String sql = """
@@ -166,13 +164,21 @@ public class AuthRepository {
                    e.full_name,
                    e.phone,
                    e.date_of_birth,
+                   e.department_id,
                    d.department_name,
+                   e.manager_id,
+                   m.employee_code AS manager_code,
+                   m.full_name AS manager_name,
+                   m.designation AS manager_designation,
+                   mu.email AS manager_email,
                    e.designation,
                    e.joining_date,
                    e.employment_status
             FROM users u
             LEFT JOIN employees e ON e.user_id = u.id AND e.active_yn = true
             LEFT JOIN departments d ON d.id = e.department_id AND d.active_yn = true
+            LEFT JOIN employees m ON m.id = e.manager_id AND m.active_yn = true
+            LEFT JOIN users mu ON mu.id = m.user_id AND mu.active_yn = true
             WHERE u.email = ?
               AND u.active_yn = true
             """;
@@ -190,12 +196,36 @@ public class AuthRepository {
             profile.put("contact", rs.getString("phone"));
             Date dob = rs.getDate("date_of_birth");
             profile.put("dob", dob != null ? dob.toLocalDate().toString() : null);
+            profile.put("departmentId", rs.getObject("department_id", Long.class));
             profile.put("deptName", rs.getString("department_name"));
+            profile.put("managerId", rs.getObject("manager_id", Long.class));
+            profile.put("managerCode", rs.getString("manager_code"));
+            profile.put("managerName", rs.getString("manager_name"));
+            profile.put("managerDesignation", rs.getString("manager_designation"));
+            profile.put("managerEmail", rs.getString("manager_email"));
             profile.put("designation", rs.getString("designation"));
             Date joiningDate = rs.getDate("joining_date");
             profile.put("joiningDate", joiningDate != null ? joiningDate.toLocalDate().toString() : null);
             profile.put("employmentStatus", rs.getString("employment_status"));
             return profile;
         }, email);
+
+    }
+
+    public int updateEmployeePhoneByEmail(String email, String phone) {
+        String sql = """
+            UPDATE employees e
+            JOIN users u ON u.id = e.user_id
+            SET e.phone = ?
+            WHERE u.email = ?
+              AND u.active_yn = true
+              AND e.active_yn = true
+            """;
+        return jdbcTemplate.update(sql, phone, email);
+    }
+    public Long findActiveUserIdByEmail(String email) {
+        String sql = "SELECT id FROM users WHERE LOWER(email) = ? AND active_yn = TRUE";
+        List<Long> ids = jdbcTemplate.query(sql, (rs, rowNum) -> rs.getLong("id"), email);
+        return ids.isEmpty() ? null : ids.get(0);
     }
 }

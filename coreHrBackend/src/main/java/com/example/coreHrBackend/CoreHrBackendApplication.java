@@ -10,4 +10,5 @@ public class CoreHrBackendApplication {
 		SpringApplication.run(CoreHrBackendApplication.class, args);
 	}
 
+
 }

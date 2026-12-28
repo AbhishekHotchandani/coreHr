@@ -106,7 +106,9 @@ const SignUpPage = ({
   embedded = false,
   onSignUp,
   onCancel,
+  onNavigateToLogin,
 }) => {
+  const handleBack = onCancel || onNavigateToLogin;
   const todayIso = toLocalIsoDate();
 
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
@@ -172,7 +174,7 @@ const SignUpPage = ({
       errors.phone = "Enter a valid contact number (10–15 digits).";
     }
 
-    if (trimmedAddress.length < 8) {
+    if (trimmedAddress && trimmedAddress.length < 8) {
       errors.address = "Enter the complete residential address.";
     }
 
@@ -227,12 +229,12 @@ const SignUpPage = ({
       password: formData.password,
     };
 
-       try {
+    try {
       setIsSubmitting(true);
 
       const response = await fetch(`${API_URL}/api/auth/signup`, {
         method: "POST",
-        credentials: "include", // HR ka session cookie jayega
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: payload.full_name,
@@ -248,7 +250,7 @@ const SignUpPage = ({
       });
 
       if (response.status === 401) throw new Error("Please log in again.");
-      if (response.status === 403) throw new Error("Only HR can create accounts.");
+      if (response.status === 403) throw new Error("Only HR or Admin can create accounts.");
 
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -264,7 +266,7 @@ const SignUpPage = ({
         email: payload.email,
         department: payload.department,
       });
-    } catch (err)  {
+    } catch (err) {
       setFormError(err.message || "Could not add employee. Please try again.");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
@@ -293,13 +295,13 @@ const SignUpPage = ({
             >
               + Add Another Employee
             </button>
-            {typeof onCancel === "function" && (
+            {typeof handleBack === "function" && (
               <button
                 type="button"
                 className="btn btn-outline signup-submit-btn"
-                onClick={onCancel}
+                onClick={handleBack}
               >
-                Back to HR Directory
+                Back to Dashboard
               </button>
             )}
           </div>
@@ -433,7 +435,7 @@ const SignUpPage = ({
 
               <div className="form-group">
                 <label className="form-label" htmlFor="su-address">
-                  Address <span className="signup-req">*</span>
+                  Address <span className="text-xs text-muted">(optional — not yet stored in DB)</span>
                 </label>
                 <textarea
                   id="su-address"
@@ -445,7 +447,6 @@ const SignUpPage = ({
                   placeholder="Flat / House No., Street, Area, City, State, PIN Code"
                   value={formData.address}
                   onChange={handleChange}
-                  required
                 />
                 {fieldErrors.address && (
                   <span className="signup-field-error">{fieldErrors.address}</span>
@@ -630,12 +631,12 @@ const SignUpPage = ({
             </div>
 
             <div className="signup-actions">
-              {typeof onCancel === "function" && (
+              {typeof handleBack === "function" && (
                 <button
                   type="button"
                   className="btn btn-outline signup-submit-btn"
                   disabled={isSubmitting}
-                  onClick={onCancel}
+                  onClick={handleBack}
                 >
                   Cancel
                 </button>

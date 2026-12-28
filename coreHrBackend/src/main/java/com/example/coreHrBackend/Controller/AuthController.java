@@ -2,6 +2,7 @@ package com.example.coreHrBackend.Controller;
 
 import com.example.coreHrBackend.DTO.SignupRequestDTO;
 import com.example.coreHrBackend.Service.AuthService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -12,30 +13,17 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
+@RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
 
-    public AuthController(AuthService authService) {
-        this.authService = authService;
-    }
-
+    // Errors (duplicate email, validation failures) are mapped by GlobalExceptionHandler.
     @PostMapping("/signup")
     public ResponseEntity<Map<String, String>> signup(@RequestBody SignupRequestDTO request) {
-        try {
-            authService.signup(request);
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(Map.of("message", "User registered successfully"));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", e.getMessage()));
-        } catch (IllegalStateException e) {
-            HttpStatus status = e.getMessage().contains("already registered")
-                    ? HttpStatus.CONFLICT
-                    : HttpStatus.INTERNAL_SERVER_ERROR;
-            return ResponseEntity.status(status)
-                    .body(Map.of("message", e.getMessage()));
-        }
+        authService.signup(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of("message", "User registered successfully"));
     }
 
     @GetMapping("/me")
