@@ -1,8 +1,8 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import "../styles/utilities.css";
 import "../styles/LoginPage.css";
 
-const LoginPage = () => {
+const LoginPage = ({ onLogin }) => {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -10,7 +10,7 @@ const LoginPage = () => {
   });
 
   const handleChange = (e) => {
-    const { name, value, checked } = e.target;
+    const { name, type, value, checked } = e.target;
     setFormData((prev) => ({
       ...prev,
       [name]: type === "checkbox" ? checked : value,
@@ -20,11 +20,15 @@ const LoginPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // TODO: Add API call here on submit
-    // Example:
-    // const response = await fetch('/api/auth/login', {
-    //   method: 'POST',
-    //   headers: { 'Content-Type': 'application/json' },
+    if (typeof onLogin === "function") {
+      await onLogin(formData);
+      return;
+    }
+
+    // TODO: Connect your login endpoint:
+    // const response = await fetch("/api/auth/login", {
+    //   method: "POST",
+    //   headers: { "Content-Type": "application/json" },
     //   body: JSON.stringify(formData),
     // });
     console.log("Login payload ready for API:", formData);
@@ -32,13 +36,11 @@ const LoginPage = () => {
 
   return (
     <div className="login-wrapper">
-      {/* Left Brand & Illustration Section */}
-      {/* Left Brand & Feature Section (No Images or Mockups) */}
+      {/* Left Brand & Feature Section */}
       <div className="login-left-panel flex-col flex-center">
         <div className="bg-geo-overlay" />
 
         <div className="left-content flex-col">
-          {/* Pure CSS Brand Mark + Name */}
           <div className="flex items-center gap-md">
             <div className="brand-mark flex-center">C</div>
             <div>
@@ -47,16 +49,14 @@ const LoginPage = () => {
             </div>
           </div>
 
-          {/* Headline */}
           <h2 className="hero-heading font-bold">
             Your unified workforce portal
           </h2>
           <p className="hero-desc">
-            Manage onboarding, attendance, leave approvals, and expense claims
+            Manage onboarding, leave approvals, expense claims, and payslips
             securely from one role-based dashboard.
           </p>
 
-          {/* Feature List */}
           <div className="feature-list flex-col gap-sm">
             <div className="feature-item flex items-center gap-md">
               <span className="feature-dot dot-sage" />
@@ -92,20 +92,14 @@ const LoginPage = () => {
       {/* Right Login Form Section */}
       <div className="login-right-panel flex-center">
         <div className="login-card">
-          {/* <span className="portal-pill">Enterprise Portal • RBAC Secured</span> */}
-
           <h2 className="text-2xl font-bold text-dark">Sign in to CoreHR</h2>
           <p className="text-sm text-muted mt-1 mb-6">
             Enter your credentials to access your portal.
           </p>
 
           <form onSubmit={handleSubmit} className="flex-col gap-md">
-            {/* Work Email */}
             <div className="flex-col gap-xs">
-              <label
-                htmlFor="email"
-                className="text-sm font-medium text-dark"
-              >
+              <label htmlFor="email" className="text-sm font-medium text-dark">
                 Work Email
               </label>
               <div className="input-group">
@@ -135,13 +129,9 @@ const LoginPage = () => {
               </div>
             </div>
 
-            {/* Password */}
             <div className="flex-col gap-xs">
               <div className="flex-between">
-                <label
-                  htmlFor="password"
-                  className="text-sm font-medium text-dark"
-                >
+                <label htmlFor="password" className="text-sm font-medium text-dark">
                   Password
                 </label>
                 <a
@@ -178,7 +168,6 @@ const LoginPage = () => {
               </div>
             </div>
 
-            {/* Remember Me */}
             <label className="flex items-center gap-sm cursor-pointer mt-1">
               <input
                 type="checkbox"
@@ -190,7 +179,6 @@ const LoginPage = () => {
               <span className="text-sm text-dark">Keep me signed in</span>
             </label>
 
-            {/* Submit Button */}
             <button
               type="submit"
               className="submit-btn w-full flex-center gap-sm cursor-pointer transition-all mt-2"
@@ -200,7 +188,6 @@ const LoginPage = () => {
             </button>
           </form>
 
-          {/* Footer Links */}
           <div className="card-footer flex-center gap-sm">
             <span>Secure RBAC Access</span>
             <span>•</span>

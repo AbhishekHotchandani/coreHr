@@ -1,29 +1,28 @@
 /* =========================================
-   login page ui
+   Login Page UI (Scoped to avoid leaking
+   input padding into dashboard modals)
    ========================================= */
 
 .login-wrapper {
-  position: fixed;
-  inset: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
   width: 100%;
-  height: 100%;
-  overflow: hidden;
 }
 
-/* =========================================
-   login page ui - Left Panel (No Image)
-   ========================================= */
-
+/* ---------- Left Panel (No Image) ---------- */
 .login-left-panel {
   position: relative;
-  background: radial-gradient(circle at top right, #1b2845 0%, #0e1628 55%, #090e1a 100%);
+  background: radial-gradient(
+    circle at top right,
+    var(--color-navy-glow) 0%,
+    var(--color-navy) 55%,
+    var(--color-navy-deep) 100%
+  );
   overflow: hidden;
   padding: 56px;
 }
 
-/* Subtle Geometric Grid Background */
 .bg-geo-overlay {
   position: absolute;
   inset: 0;
@@ -45,8 +44,8 @@
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #7fa088, #e8b382);
-  color: #0e1628;
+  background: linear-gradient(135deg, var(--color-sage), #e8b382);
+  color: var(--color-navy);
   font-size: 1.25rem;
   font-weight: 800;
 }
@@ -78,7 +77,6 @@
   margin-top: 14px;
 }
 
-/* Pure CSS Feature Cards */
 .feature-list {
   margin-top: 36px;
 }
@@ -97,7 +95,7 @@
   flex-shrink: 0;
 }
 
-.dot-sage { background-color: #7fa088; }
+.dot-sage { background-color: var(--color-sage); }
 .dot-amber { background-color: #e8b382; }
 .dot-slate { background-color: #94a3b8; }
 
@@ -123,23 +121,23 @@
 
 /* ---------- Right Panel (Login Card) ---------- */
 .login-right-panel {
-  background-color: #f5f0e6;
+  background-color: var(--color-cream);
   padding: 32px;
 }
 
 .login-card {
-  background: #ffffff;
+  background: var(--color-surface);
   width: 100%;
   max-width: 440px;
   padding: 40px 36px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 12px 40px rgba(17, 24, 39, 0.06);
-  border: 1px solid #ede8dc;
+  border: 1px solid var(--color-border);
 }
 
 .portal-pill {
   display: inline-block;
-  background-color: #f6efe2;
+  background-color: var(--color-cream-badge);
   color: #6b5b43;
   font-size: 0.75rem;
   font-weight: 600;
@@ -163,20 +161,10 @@
   pointer-events: none;
 }
 
-.form-input {
-  width: 100%;
+/* Scoped so dashboard modal inputs keep normal padding */
+.input-group .form-input {
   padding: 11px 14px 11px 38px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
   font-size: 0.9rem;
-  color: #111827;
-  outline: none;
-  background-color: #ffffff;
-}
-
-.form-input:focus {
-  border-color: #0e1628;
-  box-shadow: 0 0 0 3px rgba(14, 22, 40, 0.08);
 }
 
 .forgot-link {
@@ -185,11 +173,10 @@
 }
 
 .forgot-link:hover {
-  color: #0e1628;
+  color: var(--color-navy);
   text-decoration: underline;
 }
 
-/* Role Selector Tabs */
 .role-selector {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -214,23 +201,21 @@
 
 .role-btn.active {
   background: #ffffff;
-  color: #0e1628;
+  color: var(--color-navy);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   border: 1px solid #e2e8f0;
 }
 
-/* Checkbox */
 .custom-checkbox {
   width: 16px;
   height: 16px;
-  accent-color: #0e1628;
+  accent-color: var(--color-navy);
   cursor: pointer;
 }
 
-/* Submit Button */
 .submit-btn {
-  background-color: #0e1628;
+  background-color: var(--color-navy);
   color: #ffffff;
   padding: 12px 18px;
   border-radius: 8px;
@@ -240,13 +225,13 @@
 }
 
 .submit-btn:hover {
-  background-color: #1c2842;
+  background-color: var(--color-navy-glow);
 }
 
 .card-footer {
   margin-top: 28px;
   font-size: 0.78rem;
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 .card-footer a {
@@ -254,10 +239,9 @@
 }
 
 .card-footer a:hover {
-  color: #0e1628;
+  color: var(--color-navy);
 }
 
-/* Responsive Design */
 @media (max-width: 900px) {
   .login-wrapper {
     grid-template-columns: 1fr;
