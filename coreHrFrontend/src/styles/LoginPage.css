@@ -1,0 +1,246 @@
+/* =========================================
+   login page ui
+   (shared tokens, .card, .btn-*, .pill-*, form
+   fields all live in utilities.css)
+   ========================================= */
+
+.login-wrapper {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* ---------- Left Panel (Brand & Visual) ---------- */
+.login-left-panel {
+  position: relative;
+  background-color: var(--color-navy);
+  overflow: hidden;
+  padding: 48px;
+}
+
+/* Subtle Geometric Background Lines */
+.bg-geo-overlay {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(125deg, transparent 48%, rgba(255, 255, 255, 0.04) 48.2%, transparent 48.5%),
+    linear-gradient(35deg, transparent 60%, rgba(255, 255, 255, 0.03) 60.2%, transparent 60.5%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 180px 180px, 180px 180px;
+  pointer-events: none;
+}
+
+.brand-container {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 40px;
+}
+
+.brand-title {
+  font-size: 2.25rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.brand-subtitle {
+  color: #94a3b8;
+  font-size: 0.95rem;
+  margin-top: 4px;
+}
+
+/* Illustration & Floating Feature Badges */
+.illustration-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.dashboard-mockup {
+  background: #fdfbf7;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mockup-header {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 10px;
+}
+
+.mockup-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cbd5e1;
+}
+
+.mockup-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.mockup-card {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px;
+  height: 75px;
+}
+
+.mockup-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 100%;
+}
+
+.bar {
+  flex: 1;
+  background: #d1d5db;
+  border-radius: 3px 3px 0 0;
+}
+
+.bar.accent { background: var(--color-clay); }
+.bar.sage { background: var(--color-sage); }
+
+.floating-badge {
+  position: absolute;
+  background: #ffffff;
+  color: #1f2937;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+}
+
+.badge-onboarding {
+  top: -18px;
+  right: 12px;
+}
+
+.badge-leaves {
+  top: 42px;
+  left: -30px;
+}
+
+.badge-expense {
+  bottom: 24px;
+  right: -24px;
+}
+
+.left-footer-tagline {
+  position: relative;
+  z-index: 2;
+  color: #f1f5f9;
+  font-size: 1.15rem;
+  margin-top: 48px;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Right Panel (Login Card) ---------- */
+.login-right-panel {
+  background-color: var(--color-cream);
+  padding: 32px;
+}
+
+/* extends .card */
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px 36px;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(17, 24, 39, 0.06);
+}
+
+/* extends .pill pill-neutral */
+.portal-pill {
+  margin-bottom: 20px;
+}
+
+.forgot-link {
+  color: #4b5563;
+  font-size: 0.8rem;
+}
+
+.forgot-link:hover {
+  color: var(--color-navy);
+  text-decoration: underline;
+}
+
+/* Role Selector Tabs */
+.role-selector {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.role-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #475569;
+  border-radius: 6px;
+}
+
+.role-btn.active {
+  background: #ffffff;
+  color: var(--color-navy);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--color-border);
+}
+
+/* Checkbox */
+.custom-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-navy);
+  cursor: pointer;
+}
+
+.card-footer {
+  margin-top: 28px;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.card-footer a {
+  color: #4b5563;
+}
+
+.card-footer a:hover {
+  color: var(--color-navy);
+}
+
+/* Responsive Design */
+@media (max-width: 900px) {
+  .login-wrapper {
+    grid-template-columns: 1fr;
+  }
+
+  .login-left-panel {
+    display: none;
+  }
+}
