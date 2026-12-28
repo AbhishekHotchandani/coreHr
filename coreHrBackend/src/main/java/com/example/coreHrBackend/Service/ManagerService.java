@@ -1,0 +1,272 @@
+package com.example.coreHrBackend.Service;
+
+import com.example.coreHrBackend.DTO.ApprovalActionDTO;
+import com.example.coreHrBackend.Exceptions.InvalidRequestException;
+import com.example.coreHrBackend.Exceptions.ResourceNotFoundException;
+import com.example.coreHrBackend.Exceptions.UnAuthorisedException;
+import com.example.coreHrBackend.Repository.AuditLogRepository;
+import com.example.coreHrBackend.Repository.EmployeeRepository;
+import com.example.coreHrBackend.Repository.LeaveBalanceRepository;
+import com.example.coreHrBackend.Repository.ManagerRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ManagerService {
+
+    private static final Set<String> ALLOWED_DECISIONS = Set.of("APPROVED", "REJECTED");
+
+    private final EmployeeDashboardService employeeDashboardService;
+    private final EmployeeRepository employeeRepository;
+    private final ManagerRepository managerRepository;
+    private final LeaveBalanceRepository leaveBalanceRepository;
+    private final AuditLogRepository auditLogRepository;
+    private final ObjectMapper objectMapper;
+
+    public Map<String, Object> getManagerDashboard(String email, List<String> roles, long userId,
+                                                   String scope, Integer year) {
+        // Reuse the employee dashboard directly so personal details, leave balances,
+        // payslips, expenses, and checklists stay in a single source of truth.
+        Map<String, Object> dashboard = new LinkedHashMap<>(
+                employeeDashboardService.getDashboard(email, roles, year)
+        );
+
+        long managerEmployeeId = getManagerEmployeeId(userId);
+        List<Map<String, Object>> directReports = managerRepository.findDirectReports(managerEmployeeId);
+        List<Map<String, Object>> subtree = managerRepository.findSubtree(managerEmployeeId);
+        boolean useSubtree = "subtree".equalsIgnoreCase(scope);
+        List<Long> scopedIds = extractIds(useSubtree ? subtree : directReports);
+
+        List<Map<String, Object>> pendingLeaveApprovals =
+                managerRepository.findTeamLeaveRequests(scopedIds, "PENDING");
+        List<Map<String, Object>> pendingExpenseApprovals =
+                managerRepository.findTeamExpenseClaims(scopedIds, "PENDING");
+        List<Map<String, Object>> teamExpenses =
+                managerRepository.findTeamExpenseClaims(scopedIds, null);
+        LocalDate today = LocalDate.now();
+        List<Map<String, Object>> teamCalendar =
+                managerRepository.findTeamCalendar(scopedIds, today, today.plusDays(30));
+        List<Map<String, Object>> teamActivity =
+                managerRepository.findTeamActivity(scopedIds, 20);
+
+        dashboard.put("scope", useSubtree ? "SUBTREE" : "DIRECT");
+        dashboard.put("directCount", directReports.size());
+        dashboard.put("subtreeCount", subtree.size());
+        dashboard.put("pendingCount", pendingLeaveApprovals.size() + pendingExpenseApprovals.size());
+        dashboard.put("directReports", directReports);
+        dashboard.put("orgTree", buildOrgTree(managerEmployeeId, subtree));
+        dashboard.put("pendingLeaveApprovals", pendingLeaveApprovals);
+        dashboard.put("pendingExpenseApprovals", pendingExpenseApprovals);
+        dashboard.put("teamExpenses", teamExpenses);
+        dashboard.put("teamCalendar", teamCalendar);
+        dashboard.put("teamActivity", teamActivity);
+
+        log.info("Loaded manager dashboard for managerEmployeeId={} scope={} direct={} subtree={}",
+                managerEmployeeId, useSubtree ? "SUBTREE" : "DIRECT", directReports.size(), subtree.size());
+        return dashboard;
+    }
+
+    public Map<String, Object> getPendingApprovals(long userId, String scope) {
+        List<Long> scopedIds = getScopedEmployeeIds(userId, scope);
+        List<Map<String, Object>> leaveRequests = managerRepository.findTeamLeaveRequests(scopedIds, "PENDING");
+        List<Map<String, Object>> expenseClaims = managerRepository.findTeamExpenseClaims(scopedIds, "PENDING");
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("scope", "subtree".equalsIgnoreCase(scope) ? "SUBTREE" : "DIRECT");
+        result.put("pendingCount", leaveRequests.size() + expenseClaims.size());
+        result.put("leaveRequests", leaveRequests);
+        result.put("expenseClaims", expenseClaims);
+        return result;
+    }
+
+    public List<Map<String, Object>> getTeamCalendar(long userId, String scope, LocalDate fromDate, LocalDate toDate) {
+        LocalDate from = fromDate != null ? fromDate : LocalDate.now();
+        LocalDate to = toDate != null ? toDate : from.plusDays(30);
+        if (to.isBefore(from)) {
+            throw new InvalidRequestException("to date cannot be before from date");
+        }
+        List<Long> scopedIds = getScopedEmployeeIds(userId, scope);
+        return managerRepository.findTeamCalendar(scopedIds, from, to);
+    }
+
+    public List<Map<String, Object>> getTeamExpenses(long userId, String scope, String status) {
+        List<Long> scopedIds = getScopedEmployeeIds(userId, scope);
+        return managerRepository.findTeamExpenseClaims(scopedIds, status);
+    }
+
+    public Map<String, Object> getOrgHierarchy(long userId) {
+        long managerEmployeeId = getManagerEmployeeId(userId);
+        List<Map<String, Object>> directReports = managerRepository.findDirectReports(managerEmployeeId);
+        List<Map<String, Object>> subtree = managerRepository.findSubtree(managerEmployeeId);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("managerEmployeeId", managerEmployeeId);
+        result.put("directCount", directReports.size());
+        result.put("subtreeCount", subtree.size());
+        result.put("directReports", directReports);
+        result.put("orgTree", buildOrgTree(managerEmployeeId, subtree));
+        return result;
+    }
+
+    public List<Map<String, Object>> getTeamActivity(long userId, String scope, int limit) {
+        List<Long> scopedIds = getScopedEmployeeIds(userId, scope);
+        return managerRepository.findTeamActivity(scopedIds, limit);
+    }
+
+    @Transactional
+    public Map<String, Object> decideLeaveRequest(long actorUserId, long leaveRequestId, ApprovalActionDTO dto) {
+        String action = validateDecision(dto);
+        String remarks = cleanRemarks(dto.getRemarks());
+
+        Map<String, Object> request = managerRepository.findLeaveRequestForDecision(leaveRequestId)
+                .orElseThrow(() -> new ResourceNotFoundException("Leave request not found: " + leaveRequestId));
+
+        long targetEmployeeId = (Long) request.get("employeeId");
+        authorizeDecision(actorUserId, targetEmployeeId);
+
+        if (managerRepository.updateLeaveRequestStatusIfPending(leaveRequestId, action) == 0) {
+            throw new InvalidRequestException("Leave request is already processed");
+        }
+
+        // Refund reserved balance days when a pending leave request is rejected.
+        if ("REJECTED".equals(action)) {
+            LocalDate startDate = (LocalDate) request.get("startDate");
+            long leaveTypeId = (Long) request.get("leaveTypeId");
+            BigDecimal totalDays = (BigDecimal) request.get("totalDays");
+            leaveBalanceRepository.restoreUsed(targetEmployeeId, leaveTypeId, startDate.getYear(), totalDays);
+        }
+
+        managerRepository.insertLeaveApproval(leaveRequestId, actorUserId, action, remarks);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("leaveRequestId", leaveRequestId);
+        details.put("action", action);
+        details.put("remarks", remarks);
+        auditLogRepository.record(actorUserId, "LEAVE_" + action, "EMPLOYEE", targetEmployeeId, toJson(details));
+
+        log.info("Leave request {} {} by actorUserId={}", leaveRequestId, action, actorUserId);
+        return Map.of(
+                "message", "Leave request " + action.toLowerCase(),
+                "leaveRequestId", leaveRequestId,
+                "status", action
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> decideExpenseClaim(long actorUserId, long expenseId, ApprovalActionDTO dto) {
+        String action = validateDecision(dto);
+        String remarks = cleanRemarks(dto.getRemarks());
+
+        Map<String, Object> claim = managerRepository.findExpenseClaimForDecision(expenseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Expense claim not found: " + expenseId));
+
+        long targetEmployeeId = (Long) claim.get("employeeId");
+        authorizeDecision(actorUserId, targetEmployeeId);
+
+        if (managerRepository.updateExpenseClaimStatusIfPending(expenseId, action) == 0) {
+            throw new InvalidRequestException("Expense claim is already processed");
+        }
+
+        managerRepository.insertExpenseApproval(expenseId, actorUserId, action, remarks);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("expenseId", expenseId);
+        details.put("action", action);
+        details.put("remarks", remarks);
+        auditLogRepository.record(actorUserId, "EXPENSE_" + action, "EMPLOYEE", targetEmployeeId, toJson(details));
+
+        log.info("Expense claim {} {} by actorUserId={}", expenseId, action, actorUserId);
+        return Map.of(
+                "message", "Expense claim " + action.toLowerCase(),
+                "expenseId", expenseId,
+                "status", action
+        );
+    }
+
+    private long getManagerEmployeeId(long userId) {
+        return employeeRepository.findEmployeeIdByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Manager employee record not found"));
+    }
+
+    private List<Long> getScopedEmployeeIds(long userId, String scope) {
+        long managerEmployeeId = getManagerEmployeeId(userId);
+        List<Map<String, Object>> reportees = "subtree".equalsIgnoreCase(scope)
+                ? managerRepository.findSubtree(managerEmployeeId)
+                : managerRepository.findDirectReports(managerEmployeeId);
+        return extractIds(reportees);
+    }
+
+    private List<Long> extractIds(List<Map<String, Object>> rows) {
+        return rows.stream().map(row -> (Long) row.get("id")).toList();
+    }
+
+    private List<Map<String, Object>> buildOrgTree(long rootManagerId, List<Map<String, Object>> flatSubtree) {
+        Map<Long, Map<String, Object>> nodesById = new LinkedHashMap<>();
+        for (Map<String, Object> row : flatSubtree) {
+            Map<String, Object> node = new LinkedHashMap<>(row);
+            node.put("children", new ArrayList<Map<String, Object>>());
+            nodesById.put((Long) row.get("id"), node);
+        }
+
+        List<Map<String, Object>> roots = new ArrayList<>();
+        for (Map<String, Object> node : nodesById.values()) {
+            Long parentId = (Long) node.get("managerId");
+            if (parentId != null && parentId.equals(rootManagerId)) {
+                roots.add(node);
+            } else if (parentId != null && nodesById.containsKey(parentId)) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> children = (List<Map<String, Object>>) nodesById.get(parentId).get("children");
+                children.add(node);
+            }
+        }
+        return roots;
+    }
+
+    private void authorizeDecision(long actorUserId, long targetEmployeeId) {
+        if (employeeRepository.hasAnyRole(actorUserId, "HR", "ADMIN")) {
+            return;
+        }
+        long managerEmployeeId = getManagerEmployeeId(actorUserId);
+        List<Long> subtreeIds = extractIds(managerRepository.findSubtree(managerEmployeeId));
+        if (!subtreeIds.contains(targetEmployeeId)) {
+            throw new UnAuthorisedException("Not allowed to approve or reject requests for this employee");
+        }
+    }
+
+    private String validateDecision(ApprovalActionDTO dto) {
+        if (dto == null || dto.getAction() == null || dto.getAction().isBlank()) {
+            throw new InvalidRequestException("action is required (APPROVED or REJECTED)");
+        }
+        String normalized = dto.getAction().trim().toUpperCase();
+        if (!ALLOWED_DECISIONS.contains(normalized)) {
+            throw new InvalidRequestException("Invalid action: " + dto.getAction() + ". Allowed: APPROVED, REJECTED");
+        }
+        return normalized;
+    }
+
+    private String cleanRemarks(String remarks) {
+        return (remarks == null || remarks.isBlank()) ? null : remarks.trim();
+    }
+
+    private String toJson(Map<String, Object> payload) {
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Failed to serialize audit log details", e);
+        }
+    }
+}
