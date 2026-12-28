@@ -1,0 +1,269 @@
+/* =========================================
+   login page ui
+   ========================================= */
+
+.login-wrapper {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* =========================================
+   login page ui - Left Panel (No Image)
+   ========================================= */
+
+.login-left-panel {
+  position: relative;
+  background: radial-gradient(circle at top right, #1b2845 0%, #0e1628 55%, #090e1a 100%);
+  overflow: hidden;
+  padding: 56px;
+}
+
+/* Subtle Geometric Grid Background */
+.bg-geo-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 64px 64px;
+  pointer-events: none;
+}
+
+.left-content {
+  position: relative;
+  z-index: 2;
+  max-width: 460px;
+  width: 100%;
+}
+
+.brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #7fa088, #e8b382);
+  color: #0e1628;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.brand-title {
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.brand-subtitle {
+  color: #94a3b8;
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+
+.hero-heading {
+  font-size: 2.15rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  margin-top: 48px;
+}
+
+.hero-desc {
+  color: #94a3b8;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+
+/* Pure CSS Feature Cards */
+.feature-list {
+  margin-top: 36px;
+}
+
+.feature-item {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 14px 18px;
+}
+
+.feature-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dot-sage { background-color: #7fa088; }
+.dot-amber { background-color: #e8b382; }
+.dot-slate { background-color: #94a3b8; }
+
+.feature-title {
+  color: #f1f5f9;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.feature-sub {
+  color: #94a3b8;
+  font-size: 0.8rem;
+  margin-top: 2px;
+}
+
+.left-footer-tagline {
+  position: relative;
+  z-index: 2;
+  color: #64748b;
+  font-size: 0.85rem;
+  margin-top: 48px;
+}
+
+/* ---------- Right Panel (Login Card) ---------- */
+.login-right-panel {
+  background-color: #f5f0e6;
+  padding: 32px;
+}
+
+.login-card {
+  background: #ffffff;
+  width: 100%;
+  max-width: 440px;
+  padding: 40px 36px;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(17, 24, 39, 0.06);
+  border: 1px solid #ede8dc;
+}
+
+.portal-pill {
+  display: inline-block;
+  background-color: #f6efe2;
+  color: #6b5b43;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+
+.input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 12px;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.form-input {
+  width: 100%;
+  padding: 11px 14px 11px 38px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: #111827;
+  outline: none;
+  background-color: #ffffff;
+}
+
+.form-input:focus {
+  border-color: #0e1628;
+  box-shadow: 0 0 0 3px rgba(14, 22, 40, 0.08);
+}
+
+.forgot-link {
+  color: #4b5563;
+  font-size: 0.8rem;
+}
+
+.forgot-link:hover {
+  color: #0e1628;
+  text-decoration: underline;
+}
+
+/* Role Selector Tabs */
+.role-selector {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.role-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #475569;
+  border-radius: 6px;
+}
+
+.role-btn.active {
+  background: #ffffff;
+  color: #0e1628;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e2e8f0;
+}
+
+/* Checkbox */
+.custom-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: #0e1628;
+  cursor: pointer;
+}
+
+/* Submit Button */
+.submit-btn {
+  background-color: #0e1628;
+  color: #ffffff;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  border: none;
+}
+
+.submit-btn:hover {
+  background-color: #1c2842;
+}
+
+.card-footer {
+  margin-top: 28px;
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+
+.card-footer a {
+  color: #4b5563;
+}
+
+.card-footer a:hover {
+  color: #0e1628;
+}
+
+/* Responsive Design */
+@media (max-width: 900px) {
+  .login-wrapper {
+    grid-template-columns: 1fr;
+  }
+
+  .login-left-panel {
+    display: none;
+  }
+}
