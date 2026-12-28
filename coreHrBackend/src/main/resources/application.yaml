@@ -1,3 +1,32 @@
 spring:
   application:
-    name: coreHrBackend
+    name: CoreHr
+  datasource:
+    url: jdbc:mysql://localhost:3306/hris_db
+    username: root
+    password: abhishek
+    driverClassName: com.mysql.cj.jdbc.Driver
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: 10a40abhishekhotchandani@gmail.com
+    password: kwka ofdv kleg fbhk
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  ai:
+    google:
+      genai:
+        api-key: 
+        chat:
+          options:
+            model: gemini-3.5-flash-lite
+
+
+    chat:
+      client:
+        enabled: false

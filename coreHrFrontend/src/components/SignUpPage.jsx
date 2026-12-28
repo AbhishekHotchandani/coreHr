@@ -2,6 +2,8 @@ import { useState } from "react";
 import "../styles/utilities.css";
 import "../styles/SignUpPage.css";
 
+const API_URL = "http://localhost:8080";
+
 const DEFAULT_DEPARTMENTS = [
   "Engineering",
   "Product",
@@ -225,39 +227,44 @@ const SignUpPage = ({
       password: formData.password,
     };
 
-    try {
+       try {
       setIsSubmitting(true);
 
-      if (typeof onSignUp === "function") {
-        await onSignUp(payload);
-        setSubmittedEmployee({
+      const response = await fetch(`${API_URL}/api/auth/signup`, {
+        method: "POST",
+        credentials: "include", // HR ka session cookie jayega
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           name: payload.full_name,
           email: payload.email,
-          department: payload.department,
-        });
-        return;
+          password: payload.password,
+          dob: payload.dob,
+          contact: payload.phone,
+          address: payload.address,
+          deptName: payload.department,
+          designation: payload.designation,
+          joiningDate: payload.joining_date,
+        }),
+      });
+
+      if (response.status === 401) throw new Error("Please log in again.");
+      if (response.status === 403) throw new Error("Only HR can create accounts.");
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || "Could not add employee. Please try again.");
       }
 
-      // TODO: Connect your HR create-employee endpoint:
-      // const res = await fetch("/api/v1/employees", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(payload),
-      // });
-      // if (!res.ok) {
-      //   const body = await res.json().catch(() => ({}));
-      //   throw new Error(body.detail || "Unable to create employee record.");
-      // }
-      console.log("Employee creation payload ready for API:", {
-        ...payload,
-        password: "[REDACTED]",
-      });
+      if (typeof onSignUp === "function") {
+        onSignUp(payload);
+      }
+
       setSubmittedEmployee({
         name: payload.full_name,
         email: payload.email,
         department: payload.department,
       });
-    } catch (err) {
+    } catch (err)  {
       setFormError(err.message || "Could not add employee. Please try again.");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {

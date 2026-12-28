@@ -2,12 +2,16 @@ import { useState } from "react";
 import "../styles/utilities.css";
 import "../styles/LoginPage.css";
 
+const API_URL = "http://localhost:8080";
+
 const LoginPage = ({ onLogin, onNavigateToSignUp }) => {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
     rememberMe: false,
   });
+  const [error, setError] = useState("");
+const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, type, value, checked } = e.target;
@@ -17,22 +21,40 @@ const LoginPage = ({ onLogin, onNavigateToSignUp }) => {
     }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+ const handleSubmit = async (e) => {
+  e.preventDefault();
+  setError("");
+  setLoading(true);
 
-    if (typeof onLogin === "function") {
-      await onLogin(formData);
+  try {
+    const response = await fetch(`${API_URL}/login`, {
+      method: "POST",
+      credentials: "include", // session cookie ke liye zaroori
+      body: new URLSearchParams({
+        username: formData.email.trim(),
+        password: formData.password,
+      }),
+    });
+
+    if (!response.ok) {
+      setError(
+        response.status === 401
+          ? "Invalid email or password"
+          : "Something went wrong. Please try again."
+      );
       return;
     }
 
-    // TODO: Connect your login endpoint:
-    // const response = await fetch("/api/auth/login", {
-    //   method: "POST",
-    //   headers: { "Content-Type": "application/json" },
-    //   body: JSON.stringify(formData),
-    // });
-    console.log("Login payload ready for API:", formData);
-  };
+    const data = await response.json(); // { roles: ["HR"] }
+    if (typeof onLogin === "function") {
+      onLogin(data);
+    }
+  } catch {
+    setError("Cannot connect to server");
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="login-wrapper">
@@ -178,14 +200,15 @@ const LoginPage = ({ onLogin, onNavigateToSignUp }) => {
               />
               <span className="text-sm text-dark">Keep me signed in</span>
             </label>
-
+            {error && <p className="text-sm" style={{ color: "#dc2626" }}>{error}</p>}
             <button
-              type="submit"
-              className="submit-btn w-full flex-center gap-sm cursor-pointer transition-all mt-2"
-            >
-              <span>Sign In</span>
-              <span>→</span>
-            </button>
+  type="submit"
+  disabled={loading}
+  className="submit-btn w-full flex-center gap-sm cursor-pointer transition-all mt-2"
+>
+  <span>{loading ? "Signing in..." : "Sign In"}</span>
+  <span>→</span>
+</button>
           </form>
 
           <div className="card-footer flex-center gap-sm">
