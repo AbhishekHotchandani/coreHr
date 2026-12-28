@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import "./styles/utilities.css";
 import LoginPage from "./components/LoginPage";
-import SignUpPage from "./components/SignUpPage";
 import EmployeeDashboard from "./pages/EmployeeDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
+import HrDashboard from "./components/HrDashboard";
 
 function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [employeeData, setEmployeeData] = useState(null);
   const [managerData, setManagerData] = useState(null);
+  const [hrData, setHrData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -55,13 +56,32 @@ function App() {
     // }
   }, []);
 
+  const loadHrDashboard = useCallback(async (scope = "direct") => {
+    // Uncomment once your backend endpoint is live:
+    // setLoading(true);
+    // setError("");
+    // try {
+    //   const res = await fetch(`/api/v1/hr/dashboard?scope=${encodeURIComponent(scope)}`, {
+    //     credentials: "include",
+    //   });
+    //   if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    //   setHrData(await res.json());
+    // } catch (err) {
+    //   setError(err.message || "Failed to load HR dashboard.");
+    // } finally {
+    //   setLoading(false);
+    // }
+  }, []);
+
   useEffect(() => {
-    if (pathname === "/manager") {
+    if (pathname === "/hr") {
+      loadHrDashboard("direct");
+    } else if (pathname === "/manager") {
       loadManagerDashboard();
-    } else if (pathname !== "/login" && pathname !== "/signup") {
+    } else if (pathname !== "/login") {
       loadEmployeeDashboard();
     }
-  }, [pathname, loadEmployeeDashboard, loadManagerDashboard]);
+  }, [pathname, loadEmployeeDashboard, loadManagerDashboard, loadHrDashboard]);
 
   const handleLogin = async (formData) => {
     // TODO: Replace with FastAPI login response role routing:
@@ -73,12 +93,18 @@ function App() {
     // });
     // if (!res.ok) throw new Error("Invalid email or password.");
     // const user = await res.json();
-    // navigate(user.role === "MANAGER" ? "/manager" : "/");
-    console.log("Login payload ready for API:", { ...formData, password: "[REDACTED]" });
+    // const role = String(user.role || "").toUpperCase();
+    // if (role === "HR" || role === "HR_ADMIN") return navigate("/hr");
+    // if (role === "MANAGER") return navigate("/manager");
+    // return navigate("/");
+    console.log("Login payload ready for API:", {
+      ...formData,
+      password: "[REDACTED]",
+    });
     navigate("/");
   };
 
-  const handleSignUp = async (payload) => {
+  const handleCreateEmployeeAccount = async (payload) => {
     // TODO: Connect HR create-employee endpoint:
     // const res = await fetch("/api/v1/employees", {
     //   method: "POST",
@@ -87,10 +113,12 @@ function App() {
     //   body: JSON.stringify(payload),
     // });
     // if (!res.ok) throw new Error("Unable to create employee.");
+    // return res.json();
     console.log("Employee creation payload ready for API:", {
       ...payload,
       password: "[REDACTED]",
     });
+    return payload;
   };
 
   const handleLogout = async () => {
@@ -98,17 +126,35 @@ function App() {
     // await fetch("/api/v1/auth/logout", { method: "POST", credentials: "include" });
     setEmployeeData(null);
     setManagerData(null);
+    setHrData(null);
     setLoading(false);
     setError("");
     navigate("/login");
   };
 
-  if (pathname === "/signup") {
-    return <SignUpPage onSignUp={handleSignUp} />;
+  if (pathname === "/login") {
+    return <LoginPage onLogin={handleLogin} error={error} />;
   }
 
-  if (pathname === "/login") {
-    return <LoginPage onLogin={handleLogin} />;
+  if (pathname === "/hr") {
+    return (
+      <HrDashboard
+        data={hrData}
+        loading={loading}
+        error={error}
+        onRetry={() => loadHrDashboard("direct")}
+        onLogout={handleLogout}
+        onScopeChange={(scope) => loadHrDashboard(scope)}
+        onCreateEmployeeAccount={handleCreateEmployeeAccount}
+        // Optional FastAPI callbacks:
+        // onReviewApproval={async (payload) => ...}
+        // onToggleOnboardingTask={async (taskId, status) => ...}
+        // onAddOnboardingTask={async (task) => ...}
+        // onFinalizeOffboarding={async (id) => ...}
+        // onRejectOffboarding={async (id) => ...}
+        // onDownloadPayslip={(slip) => ...}
+      />
+    );
   }
 
   if (pathname === "/manager") {
