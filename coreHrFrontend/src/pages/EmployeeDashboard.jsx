@@ -177,13 +177,6 @@ const parseLocalDate = (isoDate) => {
   return new Date(parts[0], parts[1] - 1, parts[2]);
 };
 
-const addDaysToIso = (isoDate, days) => {
-  const d = parseLocalDate(isoDate);
-  if (!d || typeof days !== "number") return "";
-  d.setDate(d.getDate() + days);
-  return toLocalIsoDate(d);
-};
-
 const diffDaysIso = (startIso, endIso) => {
   const s = parseLocalDate(startIso);
   const e = parseLocalDate(endIso);
@@ -335,10 +328,9 @@ const Pagination = ({ page, totalPages, start, end, total, onPageChange }) => {
   );
 };
 
-const createInitialResignForm = (todayIso, noticePeriodDays) => ({
+const createInitialResignForm = (todayIso) => ({
   resignation_date: todayIso,
-  requested_lwd:
-    typeof noticePeriodDays === "number" ? addDaysToIso(todayIso, noticePeriodDays) : "",
+  requested_lwd: "",
   reason_category: RESIGNATION_REASONS[0],
   comments: "",
   handover_notes: "",
@@ -370,8 +362,6 @@ const EmployeeDashboard = ({
   const employee = safeData.employee || {};
   const departmentName = employee.department?.department_name || "";
   const manager = employee.manager || null;
-  const noticePeriodDays =
-    typeof employee.notice_period_days === "number" ? employee.notice_period_days : null;
   const leaveBalances = Array.isArray(safeData.leaveBalances) ? safeData.leaveBalances : [];
   const payslips = Array.isArray(safeData.payslips) ? safeData.payslips : [];
   const checklist = Array.isArray(safeData.checklist) ? safeData.checklist : [];
@@ -388,8 +378,6 @@ const EmployeeDashboard = ({
     ? employee.full_name.trim().split(/\s+/)[0]
     : "";
   const todayIso = toLocalIsoDate();
-  const standardLwdIso =
-    noticePeriodDays !== null ? addDaysToIso(todayIso, noticePeriodDays) : "";
 
   const [activeRoute, setActiveRoute] = useState("dashboard");
   const [scrollToResign, setScrollToResign] = useState(false);
@@ -443,7 +431,7 @@ const EmployeeDashboard = ({
     receipt: null,
   });
   const [resignForm, setResignForm] = useState(() =>
-    createInitialResignForm(todayIso, noticePeriodDays)
+    createInitialResignForm(todayIso)
   );
   const [withdrawReason, setWithdrawReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -536,11 +524,6 @@ const EmployeeDashboard = ({
     resignForm.resignation_date,
     resignForm.requested_lwd
   );
-  const isEarlyRelease =
-    noticePeriodDays !== null &&
-    selectedNoticeDays !== null &&
-    selectedNoticeDays >= 0 &&
-    selectedNoticeDays < noticePeriodDays;
 
   const activeNavLabel = NAV_ITEMS.find((n) => n.id === activeRoute)?.label || "Dashboard";
   const primaryOverlap = teamOverlapNotices[0] || null;
@@ -589,7 +572,7 @@ const EmployeeDashboard = ({
         receipt: null,
       });
     } else if (type === "resign") {
-      setResignForm(createInitialResignForm(todayIso, noticePeriodDays));
+      setResignForm(createInitialResignForm(todayIso));
     } else if (type === "withdraw_resign") {
       setWithdrawReason("");
     }
@@ -737,8 +720,6 @@ const EmployeeDashboard = ({
     const payload = {
       resignation_date: resignForm.resignation_date,
       requested_last_working_day: resignForm.requested_lwd,
-      notice_period_days: noticePeriodDays,
-      is_early_release_requested: Boolean(isEarlyRelease),
       reason_category: resignForm.reason_category,
       comments: resignForm.comments.trim(),
       handover_notes: resignForm.handover_notes.trim() || null,
@@ -1586,10 +1567,6 @@ const EmployeeDashboard = ({
                           ["Department", departmentName || "—"],
                           ["Work Email", employee.email || "—"],
                           ["Joined On", formatShortDate(employee.joined_on)],
-                          [
-                            "Notice Period",
-                            noticePeriodDays !== null ? `${noticePeriodDays} days` : "—",
-                          ],
                         ].map(([label, value]) => (
                           <div
                             className="list-row flex-between items-center gap-md text-sm"
@@ -1911,7 +1888,7 @@ const EmployeeDashboard = ({
                       </div>
                     )}
 
-                    <div className="grid grid-3 mb-md">
+                    <div className={activeResignation ? "resign-summary-grid mb-md" : "mb-md"}>
                       <div className="kpi-card resign-metric">
                         <span className="kpi-label">Employment Status</span>
                         <div className="kpi-value-wrap">
@@ -1926,35 +1903,17 @@ const EmployeeDashboard = ({
                         <span className="kpi-meta">{departmentName || "—"}</span>
                       </div>
 
-                      <div className="kpi-card resign-metric">
-                        <span className="kpi-label">Standard Notice Period</span>
-                        <div className="kpi-value-wrap">
-                          <span className="kpi-value">
-                            {noticePeriodDays !== null ? `${noticePeriodDays} days` : "—"}
+                      {activeResignation && (
+                        <div className="kpi-card resign-metric">
+                          <span className="kpi-label">Days Until LWD</span>
+                          <div className="kpi-value-wrap">
+                            <span className="kpi-value">{getDaysUntil(effectiveLwd)}</span>
+                          </div>
+                          <span className="kpi-meta">
+                            Target: {formatShortDate(effectiveLwd)}
                           </span>
                         </div>
-                        <span className="kpi-meta">Based on current policy config</span>
-                      </div>
-
-                      <div className="kpi-card resign-metric">
-                        <span className="kpi-label">
-                          {activeResignation ? "Days Until LWD" : "Projected LWD (If Today)"}
-                        </span>
-                        <div className="kpi-value-wrap">
-                          <span className="kpi-value">
-                            {activeResignation
-                              ? getDaysUntil(effectiveLwd)
-                              : standardLwdIso
-                              ? formatShortDate(standardLwdIso)
-                              : "—"}
-                          </span>
-                        </div>
-                        <span className="kpi-meta">
-                          {activeResignation
-                            ? `Target: ${formatShortDate(effectiveLwd)}`
-                            : "Subject to Manager & HR review"}
-                        </span>
-                      </div>
+                      )}
                     </div>
 
                     {!activeResignation ? (
@@ -2367,14 +2326,6 @@ const EmployeeDashboard = ({
                   </div>
                 </div>
 
-                {isEarlyRelease && (
-                  <div className="form-hint">
-                    Early release requested: <strong>{selectedNoticeDays}</strong> days notice (
-                    {noticePeriodDays - selectedNoticeDays} days short of the {noticePeriodDays}-day
-                    notice period). Final release date is subject to manager and HR approval.
-                  </div>
-                )}
-
                 <div className="form-group">
                   <label className="form-label" htmlFor="resign-reason">
                     Reason Category
@@ -2552,7 +2503,7 @@ const EmployeeDashboard = ({
                 Cancel
               </button>
               <button
-                type="button"
+                type="submit"
                 className="btn btn-danger"
                 disabled={isSubmitting}
                 onClick={handleConfirmLogout}
