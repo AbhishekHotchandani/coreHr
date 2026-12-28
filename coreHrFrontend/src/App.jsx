@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import "./styles/utilities.css";
 import LoginPage from "./components/LoginPage";
+import SignUpPage from "./components/SignUpPage";
 import EmployeeDashboard from "./pages/EmployeeDashboard";
 
 function App() {
@@ -38,32 +39,52 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (pathname !== "/login") {
+    if (pathname !== "/login" && pathname !== "/signup") {
       loadDashboard();
     }
   }, [pathname, loadDashboard]);
 
   const handleLogin = async (formData) => {
-    // TODO: Replace with your real auth call once backend is ready:
-    // const res = await fetch("/api/auth/login", {
-    //   method: "POST",
-    //   headers: { "Content-Type": "application/json" },
-    //   body: JSON.stringify(formData),
-    // });
-    // if (!res.ok) throw new Error("Invalid email or password.");
+    // TODO: Replace with your real login API call once backend is ready
     console.log("Login payload ready for API:", formData);
     navigate("/");
   };
 
+  const handleSignUp = async (payload) => {
+    // TODO: Replace with your real sign-up API call once backend is ready:
+    // const res = await fetch("/api/v1/auth/signup", {
+    //   method: "POST",
+    //   headers: { "Content-Type": "application/json" },
+    //   body: JSON.stringify(payload),
+    // });
+    // if (!res.ok) throw new Error("Unable to complete sign-up.");
+    console.log("Sign-up payload ready for API:", {
+      ...payload,
+      password: "[REDACTED]",
+    });
+  };
+
   const handleLogout = async () => {
-    // TODO: Uncomment when auth logout API is ready:
-    // await fetch("/api/auth/logout", { method: "POST" });
     setData(null);
     navigate("/login");
   };
 
+  if (pathname === "/signup") {
+    return (
+      <SignUpPage
+        onSignUp={handleSignUp}
+        onNavigateToLogin={() => navigate("/login")}
+      />
+    );
+  }
+
   if (pathname === "/login") {
-    return <LoginPage onLogin={handleLogin} />;
+    return (
+      <LoginPage
+        onLogin={handleLogin}
+        onNavigateToSignUp={() => navigate("/signup")}
+      />
+    );
   }
 
   return (

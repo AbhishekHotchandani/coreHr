@@ -2,7 +2,7 @@ import { useState } from "react";
 import "../styles/utilities.css";
 import "../styles/LoginPage.css";
 
-const LoginPage = ({ onLogin }) => {
+const LoginPage = ({ onLogin, onNavigateToSignUp }) => {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -189,10 +189,18 @@ const LoginPage = ({ onLogin }) => {
           </form>
 
           <div className="card-footer flex-center gap-sm">
-            <span>Secure RBAC Access</span>
-            <span>•</span>
-            <a href="#support" className="no-underline transition-all">
-              Support
+            <span>First-time user?</span>
+            <a
+              href="/signup"
+              className="no-underline transition-all font-semibold"
+              onClick={(e) => {
+                if (typeof onNavigateToSignUp === "function") {
+                  e.preventDefault();
+                  onNavigateToSignUp();
+                }
+              }}
+            >
+              Create account
             </a>
           </div>
         </div>
