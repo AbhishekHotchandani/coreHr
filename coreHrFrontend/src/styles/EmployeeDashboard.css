@@ -1,0 +1,477 @@
+/* =========================================
+   Employee Dashboard — Layout Styles Only
+   Sidebar echoes the Login Page midnight navy
+   grid & translucent dark cards.
+   ========================================= */
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  /* background-color: var(--color-ivory); */
+  background-color: #f5f0e6;
+}
+
+/* ---------- Collapsible Midnight-Navy Grid Sidebar ---------- */
+.sidebar {
+  width: var(--sidebar-width);
+  background-color: var(--color-navy);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    radial-gradient(circle at 20% 8%, var(--color-navy-glow) 0%, var(--color-navy) 58%, var(--color-navy-deep) 100%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+  color: var(--color-sidebar-text);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  transition: width 0.2s ease, opacity 0.18s ease;
+  z-index: 40;
+}
+
+.sidebar.is-collapsed {
+  width: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-right: none;
+}
+
+.sidebar-inner {
+  width: var(--sidebar-width);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 18px 16px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.sidebar-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background: var(--color-cream-badge);
+  color: var(--color-navy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sidebar-brand-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-sidebar-text);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 10px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.sidebar-link {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-sidebar-link);
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-link:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+
+.sidebar-link.active {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--color-clay);
+}
+
+.sidebar-link.active svg {
+  color: var(--color-cream-badge);
+}
+
+.sidebar-link-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-clay);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(10, 16, 32, 0.35);
+}
+
+.sidebar-user-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-sidebar-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-user-meta {
+  font-size: 0.72rem;
+  color: var(--color-sidebar-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-logout-btn {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-logout-btn:hover {
+  background: rgba(185, 28, 28, 0.22);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.sidebar-overlay {
+  display: none;
+}
+
+/* ---------- Main Area & Aligned Topbar ---------- */
+.app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  padding: 0 24px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.topbar-inner {
+  max-width: var(--content-max-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sidebar-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--color-surface-tint);
+  border-color: var(--color-navy);
+}
+
+.topbar-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.topbar-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-ivory);
+  border: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.topbar-user-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+/* ---------- Centered Workspace Body ---------- */
+.main-content {
+  max-width: var(--content-max-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: 22px 24px 48px;
+}
+
+.greeting-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.greeting-title {
+  font-size: 1.28rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  margin-bottom: 3px;
+}
+
+.greeting-sub {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.greeting-actions {
+  flex-shrink: 0;
+}
+
+/* ---------- KPI Eye Toggle ---------- */
+.kpi-eye-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.mask-dots {
+  letter-spacing: 0.04em;
+}
+
+/* ---------- Dual Activity Tables ---------- */
+.dash-tables-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.dash-tables-grid > .card {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Leave Progress Modifiers ---------- */
+.leave-fill--casual { background: var(--color-clay); }
+.leave-fill--sick { background: #c98a8a; }
+.leave-fill--earned { background: var(--color-sage); }
+
+/* ---------- Checklist Alignment ---------- */
+.checklist-rows {
+  padding: 0 20px;
+}
+
+.checklist-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.checklist-due {
+  min-width: 88px;
+  text-align: right;
+  font-size: 0.74rem;
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
+
+.checklist-status {
+  min-width: 92px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---------- Resignation Layout ---------- */
+.resign-zone {
+  border-color: var(--color-danger-border);
+}
+
+.resign-metric {
+  background: var(--color-surface-tint);
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+.resign-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px 24px;
+}
+
+/* ---------- Profile Complete Layout ---------- */
+.profile-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.profile-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.manager-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--color-surface-tint);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1080px) {
+  .greeting-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dash-tables-grid,
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--sidebar-width);
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .sidebar.is-collapsed {
+    width: var(--sidebar-width);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-overlay.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 16, 32, 0.56);
+    z-index: 30;
+  }
+
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .main-content {
+    padding: 16px 16px 36px;
+  }
+}
+
+@media (max-width: 720px) {
+  .resign-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .checklist-meta {
+    gap: 8px;
+  }
+
+  .checklist-due {
+    min-width: auto;
+  }
+
+  .checklist-status {
+    min-width: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar-user-name {
+    display: none;
+  }
+
+  .topbar-user {
+    padding: 3px;
+  }
+
+  .greeting-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
