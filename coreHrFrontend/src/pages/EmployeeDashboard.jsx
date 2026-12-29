@@ -868,7 +868,17 @@ const EmployeeDashboard = ({
           <tbody>
             {rows.map((req) => (
               <tr key={req.id}>
-                <td className="font-medium">{req.leave_type}</td>
+                <td className="font-medium">
+    {req.leave_type || req.leaveType}
+
+    {req.teamConflict && (
+        <div>
+            <span className="badge badge-warning">
+                Team overlap: {req.teamConflictCount}
+            </span>
+        </div>
+    )}
+</td>
                 <td className="cell-nowrap">
                   {formatLeaveRange(req.start_date, req.end_date)}
                 </td>

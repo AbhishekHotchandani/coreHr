@@ -11,18 +11,55 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.*;
+import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 @Repository
 @RequiredArgsConstructor
 public class EmployeeRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    private List<Map<String, Object>> findLifecycleQueue(
+            String lifecycleType) {
+
+        String sql = """
+            SELECT
+                ec.id,
+                ec.employee_id,
+                e.full_name AS employee_name,
+                d.department_name,
+                ct.task_name,
+                ct.sequence_number,
+                ct.mandatory,
+                ec.status,
+                ec.remarks,
+                ec.completed_at
+            FROM employee_checklists ec
+            JOIN employees e
+                ON e.id = ec.employee_id
+            JOIN checklist_templates ct
+                ON ct.id = ec.template_id
+            LEFT JOIN departments d
+                ON d.id = e.department_id
+            WHERE ct.lifecycle_type = ?
+              AND e.employment_status = ?
+              AND e.active_yn = TRUE
+              AND ec.active_yn = TRUE
+            ORDER BY e.full_name, ct.sequence_number
+            """;
+
+        return jdbcTemplate.queryForList(
+                sql, lifecycleType, lifecycleType);
+    }
+    public List<Map<String, Object>> findOnboardingQueue() {
+        return findLifecycleQueue("ONBOARDING");
+    }
+
+    public List<Map<String, Object>> findOffboardingQueue() {
+        return findLifecycleQueue("OFFBOARDING");
+    }
 
     private static final String SELECT_EMPLOYEE_BASE =
             "SELECT e.id, e.user_id, u.email, e.employee_code, e.full_name, e.phone, " +

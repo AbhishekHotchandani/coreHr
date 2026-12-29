@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8080";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
 const escapeHtml = (value) =>
   String(value ?? "-")
@@ -15,55 +15,91 @@ const formatInr = (amount) =>
     maximumFractionDigits: 2,
   }).format(Number(amount || 0));
 
+const toPaise = (amount) => Math.round(Number(amount || 0) * 100);
+const isDeduction = (item) => String(item.componentType ?? "").toUpperCase().includes("DEDUCT");
+const row = (label, amount, negative = false) =>
+  `<tr><td>${escapeHtml(label)}</td><td class="amt">${negative ? "- " : ""}${formatInr(amount)}</td></tr>`;
+
+// Returns rows that add up to net pay, or null if neither source does.
+function buildRows(slip) {
+  const items = Array.isArray(slip.items) ? slip.items : [];
+  const net = toPaise(slip.netPay);
+  const base = toPaise(slip.baseSalary);
+
+  const itemTotal = items.reduce(
+    (sum, item) => sum + (isDeduction(item) ? -1 : 1) * toPaise(item.amount),
+    base
+  );
+  if (items.length && itemTotal === net) {
+    return [
+      row("Base Salary", slip.baseSalary),
+      ...items.map((i) => row(i.componentName, i.amount, isDeduction(i))),
+    ].join("");
+  }
+
+  const summaryTotal =
+    base +
+    toPaise(slip.reimbursementAmount) -
+    toPaise(slip.lopAmount) -
+    toPaise(slip.deductionAmount);
+  if (summaryTotal !== net) return null;
+
+  return [
+    row("Base Salary", slip.baseSalary),
+    toPaise(slip.reimbursementAmount) ? row("Reimbursements", slip.reimbursementAmount) : "",
+    toPaise(slip.lopAmount) ? row(`Loss of Pay (${Number(slip.lopDays || 0)} days)`, slip.lopAmount, true) : "",
+    toPaise(slip.deductionAmount) ? row("Other Deductions", slip.deductionAmount, true) : "",
+  ].join("");
+}
+
+async function fetchPayslip(id) {
+  const res = await fetch(`${API_URL}/api/employee/payslips`, {
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (res.status === 401) throw new Error("Your session has expired. Please log in again.");
+  if (!res.ok) throw new Error(`Could not load the payslip (error ${res.status}).`);
+
+  const list = await res.json();
+  const slip = Array.isArray(list) ? list.find((p) => p.id === id) : null;
+  if (!slip) throw new Error("This payslip is no longer available.");
+  return slip;
+}
+
 export async function printPayslip(slip, person = {}) {
   if (!slip?.id) return;
 
   // Open popup before await so the browser doesn't block it
   const win = window.open("", "_blank", "width=820,height=920");
   if (!win) {
-    alert("Popup blocked! Please allow popups for localhost:5173.");
+    alert("Popup blocked! Please allow popups for this site.");
     return;
   }
 
-  let latestSlip = slip;
+  let latest;
+  let rows;
   try {
-    const res = await fetch(`${API_URL}/api/employee/payslips`, {
-      credentials: "include",
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const list = await res.json();
-      const found = Array.isArray(list) ? list.find((p) => p.id === slip.id) : null;
-      if (found) latestSlip = found;
+    latest = await fetchPayslip(slip.id);
+    if (String(latest.status).toUpperCase() === "DRAFT") {
+      throw new Error("This payslip is still a draft.");
     }
-  } catch {
-    // Fallback to already-loaded slip if fetch fails
+    rows = buildRows(latest);
+    if (rows === null) {
+      throw new Error("The payslip amounts do not add up to net pay. Please contact HR.");
+    }
+  } catch (error) {
+    win.close();
+    alert(error.message);
+    return;
   }
 
   const period =
-    latestSlip.month && latestSlip.year
-      ? new Date(latestSlip.year, latestSlip.month - 1, 1).toLocaleString("en-US", {
+    latest.month && latest.year
+      ? new Date(latest.year, latest.month - 1, 1).toLocaleString("en-US", {
           month: "long",
           year: "numeric",
         })
       : "-";
-
-  const baseSalary = Number(latestSlip.base_salary ?? latestSlip.baseSalary ?? 0);
-  const reimbursement = Number(latestSlip.reimbursement_amount ?? latestSlip.reimbursementAmount ?? 0);
-  const lopDays = Number(latestSlip.lop_days ?? latestSlip.lopDays ?? 0);
-  const lopAmount = Number(latestSlip.lop_amount ?? latestSlip.lopAmount ?? 0);
-  const deduction = Number(latestSlip.deduction_amount ?? latestSlip.deductionAmount ?? 0);
-  const netPay = Number(latestSlip.net_pay ?? latestSlip.netPay ?? 0);
-  const items = Array.isArray(latestSlip.items) ? latestSlip.items : [];
-
-  const itemRows = items
-    .map((item) => {
-      const name = escapeHtml(item.componentName ?? item.component_name);
-      const type = String(item.componentType ?? item.component_type ?? "").toUpperCase();
-      const sign = type.includes("DEDUCT") ? "- " : "";
-      return `<tr><td>${name} (${escapeHtml(type)})</td><td class="amt">${sign}${formatInr(item.amount)}</td></tr>`;
-    })
-    .join("");
 
   const html = `<!doctype html>
 <html>
@@ -71,6 +107,7 @@ export async function printPayslip(slip, person = {}) {
   <meta charset="utf-8" />
   <title>Payslip - ${escapeHtml(period)}</title>
   <style>
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { font-family: Arial, sans-serif; color: #111827; padding: 32px; margin: 0; }
     .header { background: #0e1628; color: #fff; padding: 20px 24px; border-radius: 8px; }
     .header h1 { margin: 0; font-size: 22px; }
@@ -103,7 +140,7 @@ export async function printPayslip(slip, person = {}) {
     </tr>
     <tr>
       <td class="label">Email</td><td>${escapeHtml(person.email)}</td>
-      <td class="label">Status</td><td>${escapeHtml(latestSlip.status)}</td>
+      <td class="label">Status</td><td>${escapeHtml(latest.status)}</td>
     </tr>
   </table>
 
@@ -111,12 +148,8 @@ export async function printPayslip(slip, person = {}) {
   <table>
     <thead><tr><th>Component</th><th class="amt">Amount</th></tr></thead>
     <tbody>
-      <tr><td>Base Salary</td><td class="amt">${formatInr(baseSalary)}</td></tr>
-      ${itemRows}
-      ${reimbursement > 0 ? `<tr><td>Reimbursements</td><td class="amt">${formatInr(reimbursement)}</td></tr>` : ""}
-      ${lopAmount > 0 ? `<tr><td>Loss of Pay (${lopDays} days)</td><td class="amt">- ${formatInr(lopAmount)}</td></tr>` : ""}
-      ${deduction > 0 ? `<tr><td>Other Deductions</td><td class="amt">- ${formatInr(deduction)}</td></tr>` : ""}
-      <tr class="net"><td>Net Pay</td><td class="amt">${formatInr(netPay)}</td></tr>
+      ${rows}
+      <tr class="net"><td>Net Pay</td><td class="amt">${formatInr(latest.netPay)}</td></tr>
     </tbody>
   </table>
 

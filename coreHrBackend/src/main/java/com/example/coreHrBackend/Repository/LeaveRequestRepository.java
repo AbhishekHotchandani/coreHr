@@ -21,11 +21,61 @@ import java.util.Optional;
 @Repository
 @RequiredArgsConstructor
 public class LeaveRequestRepository {
+    public int countTeamConflicts(
+            long employeeId,
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        String sql = """
+        SELECT COUNT(DISTINCT peer.id)
+        FROM leave_requests lr
+        JOIN employees peer ON peer.id = lr.employee_id
+        JOIN employees me ON me.id = ?
+        WHERE me.manager_id IS NOT NULL
+          AND peer.manager_id = me.manager_id
+          AND peer.id <> me.id
+          AND peer.active_yn = TRUE
+          AND me.active_yn = TRUE
+          AND lr.active_yn = TRUE
+          AND lr.status IN (
+              'PENDING', 'MANAGER_APPROVED',
+              'HR_APPROVED', 'APPROVED'
+          )
+          AND lr.start_date <= ?
+          AND lr.end_date >= ?
+        """;
+
+        Integer count = jdbcTemplate.queryForObject(
+                sql,
+                Integer.class,
+                employeeId,
+                Date.valueOf(endDate),
+                Date.valueOf(startDate)
+        );
+
+        return count == null ? 0 : count;
+    }
 
     private static final String SELECT_WITH_LATEST_APPROVAL = """
             SELECT lr.id, lr.employee_id, lr.leave_type_id, lt.name AS leave_type, lt.is_paid,
                    lr.start_date, lr.end_date, lr.total_days, lr.reason, lr.status,
                    lr.created_at, lr.updated_at,
+                   (
+                       SELECT COUNT(DISTINCT peer.id)
+                       FROM leave_requests other
+                       JOIN employees peer ON peer.id = other.employee_id
+                       JOIN employees me ON me.id = lr.employee_id
+                       WHERE peer.manager_id = me.manager_id
+                         AND peer.id <> me.id
+                         AND peer.active_yn = TRUE
+                         AND other.active_yn = TRUE
+                         AND other.status IN (
+                             'PENDING', 'APPROVED',
+                             'MANAGER_APPROVED', 'HR_APPROVED'
+                         )
+                         AND other.start_date <= lr.end_date
+                         AND other.end_date >= lr.start_date
+                   ) AS team_conflict_count,
                    la.approver_id, la.action AS approval_action, la.remarks AS approval_remarks,
                    la.action_date AS approval_date
             FROM leave_requests lr
@@ -57,7 +107,12 @@ public class LeaveRequestRepository {
                 SELECT COUNT(*) FROM leave_requests
                 WHERE employee_id = ?
                   AND active_yn = TRUE
-                  AND status IN ('PENDING', 'APPROVED')
+                  AND status IN (
+                          'PENDING',
+                          'MANAGER_APPROVED',
+                          'HR_APPROVED',
+                          'APPROVED'
+                      )
                   AND start_date <= ?
                   AND end_date >= ?
                 """;
@@ -124,7 +179,12 @@ public class LeaveRequestRepository {
                   AND peer.manager_id = me.manager_id
                   AND peer.id <> me.id
                   AND lr.active_yn = TRUE
-                  AND lr.status IN ('PENDING', 'APPROVED')
+                  AND lr.status IN (
+                             'PENDING',
+                             'MANAGER_APPROVED',
+                             'HR_APPROVED',
+                             'APPROVED'
+                         )
                   AND lr.end_date >= ?
                 ORDER BY lr.start_date ASC
                 LIMIT 20
@@ -158,6 +218,10 @@ public class LeaveRequestRepository {
         row.put("totalDays", rs.getBigDecimal("total_days"));
         row.put("reason", rs.getString("reason"));
         row.put("status", rs.getString("status"));
+        int count = rs.getInt("team_conflict_count");
+
+        row.put("teamConflict", count > 0);
+        row.put("teamConflictCount", count);
         row.put("approverId", rs.getObject("approver_id", Long.class));
         row.put("approvalAction", rs.getString("approval_action"));
         row.put("reviewerRemarks", rs.getString("approval_remarks"));

@@ -73,6 +73,23 @@ public class ManagerRepository {
                        d.department_name, lr.leave_type_id, lt.name AS leave_type, lt.is_paid,
                        lr.start_date, lr.end_date, lr.total_days, lr.reason, lr.status,
                        lr.created_at, lr.updated_at,
+                
+                       (
+                           SELECT COUNT(DISTINCT peer.id)
+                           FROM leave_requests other
+                           JOIN employees peer ON peer.id = other.employee_id
+                           WHERE peer.manager_id = e.manager_id
+                             AND peer.id <> e.id
+                             AND peer.active_yn = TRUE
+                             AND other.active_yn = TRUE
+                             AND other.status IN (
+                                 'PENDING', 'MANAGER_APPROVED',
+                                 'HR_APPROVED', 'APPROVED'
+                             )
+                             AND other.start_date <= lr.end_date
+                             AND other.end_date >= lr.start_date
+                       ) AS team_conflict_count,
+                
                        la.approver_id, la.action AS approval_action,
                        la.remarks AS approval_remarks, la.action_date AS approval_date
                 FROM leave_requests lr
@@ -111,6 +128,10 @@ public class ManagerRepository {
             row.put("totalDays", rs.getBigDecimal("total_days"));
             row.put("reason", rs.getString("reason"));
             row.put("status", rs.getString("status"));
+            int teamConflictCount = rs.getInt("team_conflict_count");
+
+            row.put("teamConflict", teamConflictCount > 0);
+            row.put("teamConflictCount", teamConflictCount);
             row.put("approverId", rs.getObject("approver_id", Long.class));
             row.put("approvalAction", rs.getString("approval_action"));
             row.put("reviewerRemarks", rs.getString("approval_remarks"));
@@ -196,7 +217,12 @@ public class ManagerRepository {
                 "LEFT JOIN departments d ON d.id = e.department_id AND d.active_yn = TRUE " +
                 "JOIN leave_types lt ON lt.id = lr.leave_type_id " +
                 "WHERE lr.active_yn = TRUE " +
-                "AND lr.status IN ('PENDING', 'APPROVED') " +
+                "AND lr.status IN (\n" +
+                "    'PENDING',\n" +
+                "    'MANAGER_APPROVED',\n" +
+                "    'HR_APPROVED',\n" +
+                "    'APPROVED'\n" +
+                ") " +
                 "AND lr.employee_id IN (" + placeholders + ") " +
                 "AND lr.start_date <= ? AND lr.end_date >= ? " +
                 "ORDER BY lr.start_date ASC, e.full_name ASC";
@@ -274,11 +300,21 @@ public class ManagerRepository {
     }
 
     // Atomic conditional update so two simultaneous approval requests can never both succeed.
-    public int updateLeaveRequestStatusIfPending(long leaveRequestId, String newStatus) {
-        String sql = "UPDATE leave_requests SET status = ? WHERE id = ? AND status = 'PENDING' AND active_yn = TRUE";
-        return jdbcTemplate.update(sql, newStatus, leaveRequestId);
-    }
+    public int updateLeaveRequestStatusIfManagerApproved(
+            long leaveRequestId, String newStatus) {
 
+        String sql = """
+            UPDATE leave_requests
+            SET status = ?
+            WHERE id = ?
+              AND status = 'MANAGER_APPROVED'
+              AND active_yn = TRUE
+            """;
+
+        return jdbcTemplate.update(
+                sql, newStatus, leaveRequestId
+        );
+    }
     public void insertLeaveApproval(long leaveRequestId, long approverUserId, String action, String remarks) {
         String sql = """
                 INSERT INTO leave_approvals
@@ -342,5 +378,28 @@ public class ManagerRepository {
 
     private String placeholders(int count) {
         return String.join(",", Collections.nCopies(count, "?"));
+    }
+    public List<Long> findAllActiveEmployeeIds() {
+
+        String sql = """
+            SELECT id
+            FROM employees
+            WHERE active_yn = TRUE
+            """;
+
+        return jdbcTemplate.queryForList(sql, Long.class);
+    }
+    public int updateLeaveRequestStatusIfPending(
+            long leaveRequestId, String newStatus) {
+
+        String sql = """
+            UPDATE leave_requests
+            SET status = ?
+            WHERE id = ?
+              AND status = 'PENDING'
+              AND active_yn = TRUE
+            """;
+
+        return jdbcTemplate.update(sql, newStatus, leaveRequestId);
     }
 }

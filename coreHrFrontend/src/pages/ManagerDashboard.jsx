@@ -1384,11 +1384,12 @@ const ManagerDashboard = ({
             {formatLeaveRange(item.start_date, item.end_date)}
             {item.total_days ? ` · ${item.total_days}d` : ""}
           </div>
-          {Array.isArray(item.overlap_names) && item.overlap_names.length > 0 && (
-            <span className="mgr-overlap-note">
-              Overlap: {item.overlap_names.join(", ")}
-            </span>
-          )}
+         {item.teamConflict && (
+    <span className="mgr-overlap-note">
+        ⚠ Team leave conflict: {item.teamConflictCount} other
+        team member(s) have overlapping leaves.
+    </span>
+)}
         </>
       );
     }

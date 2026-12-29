@@ -138,9 +138,23 @@ public class ManagerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Leave request not found: " + leaveRequestId));
 
         long targetEmployeeId = (Long) request.get("employeeId");
-        authorizeDecision(actorUserId, targetEmployeeId);
 
-        if (managerRepository.updateLeaveRequestStatusIfPending(leaveRequestId, action) == 0) {
+        if (!employeeRepository.hasAnyRole(actorUserId, "MANAGER")
+                || employeeRepository.isUserOwnerOfEmployee(
+                actorUserId, targetEmployeeId)
+                || !employeeRepository.isManagerOfEmployee(
+                actorUserId, targetEmployeeId)) {
+
+            throw new UnAuthorisedException(
+                    "Only the employee's direct manager can review this request");
+        }
+
+        String newStatus = "APPROVED".equals(action)
+                ? "MANAGER_APPROVED"
+                : "REJECTED";
+
+        if (managerRepository.updateLeaveRequestStatusIfPending(
+                leaveRequestId, newStatus) == 0) {
             throw new InvalidRequestException("Leave request is already processed");
         }
 
@@ -152,19 +166,110 @@ public class ManagerService {
             leaveBalanceRepository.restoreUsed(targetEmployeeId, leaveTypeId, startDate.getYear(), totalDays);
         }
 
-        managerRepository.insertLeaveApproval(leaveRequestId, getManagerEmployeeId(actorUserId), action, remarks);
+        managerRepository.insertLeaveApproval(
+                leaveRequestId, getManagerEmployeeId(actorUserId),
+                newStatus, remarks);
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("leaveRequestId", leaveRequestId);
-        details.put("action", action);
+        details.put("action", newStatus);
+        details.put("approvalStage", "MANAGER");
         details.put("remarks", remarks);
-        auditLogRepository.record(actorUserId, "LEAVE_" + action, "EMPLOYEE", targetEmployeeId, toJson(details));
+        auditLogRepository.record(actorUserId, "LEAVE_" + newStatus, "EMPLOYEE", targetEmployeeId, toJson(details));
 
         log.info("Leave request {} {} by actorUserId={}", leaveRequestId, action, actorUserId);
         return Map.of(
-                "message", "Leave request " + action.toLowerCase(),
+                "message", "MANAGER_APPROVED".equals(newStatus)
+                        ? "Leave forwarded to HR for final approval"
+                        : "Leave request rejected",
                 "leaveRequestId", leaveRequestId,
-                "status", action
+                "status", newStatus
+        );
+    }
+
+    @Transactional
+    public Map<String, Object> decideHrLeaveRequest(
+            long actorUserId,
+            long leaveRequestId,
+            ApprovalActionDTO dto) {
+
+        if (!employeeRepository.hasAnyRole(actorUserId, "HR", "ADMIN")) {
+            throw new UnAuthorisedException(
+                    "Only HR or Admin can finalize leave requests");
+        }
+
+        String action = validateDecision(dto);
+        String remarks = cleanRemarks(dto.getRemarks());
+
+        Map<String, Object> request =
+                managerRepository.findLeaveRequestForDecision(leaveRequestId)
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Leave request not found"));
+
+        long targetEmployeeId = (Long) request.get("employeeId");
+
+        if (employeeRepository.isUserOwnerOfEmployee(
+                actorUserId, targetEmployeeId)) {
+            throw new UnAuthorisedException(
+                    "You cannot review your own leave request");
+        }
+
+        String newStatus = "APPROVED".equals(action)
+                ? "HR_APPROVED"
+                : "REJECTED";
+
+        if (managerRepository.updateLeaveRequestStatusIfManagerApproved(
+                leaveRequestId, newStatus) == 0) {
+
+            throw new InvalidRequestException(
+                    "Leave must be manager-approved before HR review");
+        }
+
+        // Restore reserved leave balance if HR rejects the request.
+        if ("REJECTED".equals(newStatus)) {
+
+            LocalDate startDate = (LocalDate) request.get("startDate");
+            long leaveTypeId = (Long) request.get("leaveTypeId");
+            BigDecimal totalDays = (BigDecimal) request.get("totalDays");
+
+            int restored = leaveBalanceRepository.restoreUsed(
+                    targetEmployeeId,
+                    leaveTypeId,
+                    startDate.getYear(),
+                    totalDays
+            );
+
+            if (restored != 1) {
+                throw new IllegalStateException(
+                        "Failed to restore leave balance");
+            }
+        }
+
+        managerRepository.insertLeaveApproval(
+                leaveRequestId,
+                getManagerEmployeeId(actorUserId),
+                newStatus,
+                remarks
+        );
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("leaveRequestId", leaveRequestId);
+        details.put("action", newStatus);
+        details.put("approvalStage", "HR");
+        details.put("remarks", remarks);
+
+        auditLogRepository.record(
+                actorUserId,
+                "LEAVE_" + newStatus,
+                "EMPLOYEE",
+                targetEmployeeId,
+                toJson(details)
+        );
+
+        return Map.of(
+                "message", "Leave request reviewed by HR",
+                "leaveRequestId", leaveRequestId,
+                "status", newStatus
         );
     }
 
@@ -278,5 +383,23 @@ public class ManagerService {
         } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize audit log details", e);
         }
+    }
+    public List<Map<String, Object>> getHrPendingLeaves(
+            long actorUserId) {
+
+        if (!employeeRepository.hasAnyRole(
+                actorUserId, "HR", "ADMIN")) {
+
+            throw new UnAuthorisedException(
+                    "Only HR or Admin can access these requests");
+        }
+
+        List<Long> employeeIds =
+                managerRepository.findAllActiveEmployeeIds();
+
+        return managerRepository.findTeamLeaveRequests(
+                employeeIds,
+                "MANAGER_APPROVED"
+        );
     }
 }

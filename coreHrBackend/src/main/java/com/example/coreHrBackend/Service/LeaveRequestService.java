@@ -49,6 +49,12 @@ public class LeaveRequestService {
         validate(dto);
         long employeeId = getEmployeeId(userId);
 
+        int teamConflictCount = leaveRequestRepository.countTeamConflicts(
+                employeeId,
+                dto.getStartDate(),
+                dto.getEndDate()
+        );
+
         leaveRequestRepository.findLeaveTypeById(dto.getLeaveTypeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Leave type not found: " + dto.getLeaveTypeId()));
 
@@ -99,12 +105,24 @@ public class LeaveRequestService {
         auditDetails.put("startDate", dto.getStartDate().toString());
         auditDetails.put("endDate", dto.getEndDate().toString());
         auditDetails.put("totalDays", totalDays);
+        auditDetails.put("teamConflictCount", teamConflictCount);
 
         auditLogRepository.record(userId, "LEAVE_APPLY", "EMPLOYEE", employeeId, toJson(auditDetails));
         log.info("Leave request applied id={} employeeId={} days={}", leaveRequestId, employeeId, totalDays);
 
-        return leaveRequestRepository.findByIdAndEmployeeId(leaveRequestId, employeeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Leave request not found after creation"));
+        Map<String, Object> response = new LinkedHashMap<>(
+                leaveRequestRepository
+                        .findByIdAndEmployeeId(leaveRequestId, employeeId)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "Leave request not found after creation"
+                                ))
+        );
+
+        response.put("teamConflict", teamConflictCount > 0);
+        response.put("teamConflictCount", teamConflictCount);
+
+        return response;
     }
 
     private long getEmployeeId(long userId) {

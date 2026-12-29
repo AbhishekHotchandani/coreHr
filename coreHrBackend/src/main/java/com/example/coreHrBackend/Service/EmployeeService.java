@@ -16,6 +16,7 @@ import com.example.coreHrBackend.Repository.LeaveBalanceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -173,46 +174,149 @@ public class EmployeeService {
         authorizeEmployeeRead(actorUserId, targetEmployeeId);
         return employeeRepository.findChecklistByEmployeeId(targetEmployeeId);
     }
+    public List<Map<String, Object>> getOffboardingQueue(
+            long actorUserId) {
 
-    @Transactional
-    public OnboardingChecklistItemDTO updateChecklistItem(long actorUserId, long targetEmployeeId,
-                                                          long itemId, ChecklistStatusUpdateDTO dto) {
+        if (!employeeRepository.hasAnyRole(
+                actorUserId, "HR", "ADMIN")) {
+
+            throw new UnAuthorisedException(
+                    "Only HR or Admin can access offboarding tasks");
+        }
+
+        return employeeRepository.findOffboardingQueue();
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OnboardingChecklistItemDTO updateChecklistItem(
+            long actorUserId,
+            long targetEmployeeId,
+            long itemId,
+            ChecklistStatusUpdateDTO dto) {
+
+        // 1. Validate request
         if (dto == null || dto.getStatus() == null) {
-            throw new InvalidRequestException("Checklist status is required");
+            throw new InvalidRequestException(
+                    "Checklist status is required");
         }
 
         String normalizedStatus = dto.getStatus().trim().toUpperCase();
+
         if (!ALLOWED_CHECKLIST_STATUSES.contains(normalizedStatus)) {
-            throw new InvalidRequestException("Invalid checklist status: " + dto.getStatus());
+            throw new InvalidRequestException(
+                    "Invalid checklist status: " + dto.getStatus());
         }
 
-        boolean isHrOrAdmin = employeeRepository.hasAnyRole(actorUserId, "HR", "ADMIN");
-        boolean isSelf = employeeRepository.isUserOwnerOfEmployee(actorUserId, targetEmployeeId);
-
-        if (!isHrOrAdmin && !isSelf) {
-            throw new UnAuthorisedException("Not allowed to update this checklist");
+        // 2. Verify authorization
+        if (!employeeRepository.hasAnyRole(actorUserId, "HR", "ADMIN")) {
+            throw new UnAuthorisedException(
+                    "Only HR or Admin can verify checklist tasks");
         }
 
-        OnboardingChecklistItemDTO item = employeeRepository.findChecklistItem(targetEmployeeId, itemId)
-                .orElseThrow(() -> new ResourceNotFoundException("Checklist item not found"));
+        // 3. Lock employee record
+        employeeRepository.lockEmployee(targetEmployeeId);
 
-        // Employees can only mark their own onboarding tasks as COMPLETED; HR/ADMIN controls reversals/reopening.
-        if (!isHrOrAdmin) {
-            boolean isOnboardingItem = "ONBOARDING".equalsIgnoreCase(item.getLifecycleType());
-            if (!isOnboardingItem || !"COMPLETED".equals(normalizedStatus)) {
-                throw new UnAuthorisedException("Only HR can verify, revert, or change this checklist step");
+        EmployeeResponseDTO employee = employeeRepository
+                .findById(targetEmployeeId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Employee not found"));
+
+        // 4. Retrieve checklist item
+        OnboardingChecklistItemDTO item = employeeRepository
+                .findChecklistItem(targetEmployeeId, itemId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Checklist item not found"));
+
+        String lifecycleType = item.getLifecycleType();
+
+        // 5. Validate employee lifecycle
+        if ("ONBOARDING".equalsIgnoreCase(lifecycleType)
+                && !"ONBOARDING".equalsIgnoreCase(
+                employee.getEmploymentStatus())) {
+
+            throw new InvalidRequestException(
+                    "Employee is no longer undergoing onboarding");
+        }
+
+        if ("OFFBOARDING".equalsIgnoreCase(lifecycleType)
+                && !"OFFBOARDING".equalsIgnoreCase(
+                employee.getEmploymentStatus())) {
+
+            throw new InvalidRequestException(
+                    "Employee is not undergoing offboarding");
+        }
+
+        // 6. Update checklist status
+        int updated = employeeRepository.updateChecklistStatus(
+                targetEmployeeId,
+                itemId,
+                normalizedStatus,
+                dto.getRemarks()
+        );
+
+        if (updated == 0) {
+            throw new InvalidRequestException(
+                    "Unable to update checklist item");
+        }
+
+        // 7. Retrieve mandatory tasks for current lifecycle
+        List<OnboardingChecklistItemDTO> mandatoryTasks =
+                employeeRepository
+                        .findChecklistByEmployeeId(targetEmployeeId)
+                        .stream()
+                        .filter(task -> lifecycleType.equalsIgnoreCase(
+                                task.getLifecycleType()))
+                        .filter(OnboardingChecklistItemDTO::isMandatory)
+                        .toList();
+
+        boolean allCompleted = !mandatoryTasks.isEmpty()
+                && mandatoryTasks.stream().allMatch(task ->
+                "COMPLETED".equalsIgnoreCase(task.getStatus()));
+
+        // 8. Complete onboarding or offboarding automatically
+        if (allCompleted) {
+
+            if ("ONBOARDING".equalsIgnoreCase(lifecycleType)) {
+
+                employeeRepository.updateEmploymentStatus(
+                        targetEmployeeId, "ACTIVE");
+
+                auditLogRepository.record(
+                        actorUserId,
+                        "ONBOARDING_COMPLETED",
+                        "EMPLOYEE",
+                        targetEmployeeId,
+                        toJson(Map.of(
+                                "employmentStatus", "ACTIVE"
+                        ))
+                );
+
+            } else if ("OFFBOARDING".equalsIgnoreCase(lifecycleType)) {
+
+                employeeRepository.updateEmploymentStatus(
+                        targetEmployeeId, "OFFBOARDED");
+
+                employeeRepository.deactivateUser(targetEmployeeId);
+
+                auditLogRepository.record(
+                        actorUserId,
+                        "OFFBOARDING_COMPLETED",
+                        "EMPLOYEE",
+                        targetEmployeeId,
+                        toJson(Map.of(
+                                "employmentStatus", "OFFBOARDED",
+                                "accountActive", false
+                        ))
+                );
             }
         }
 
-        int updated = employeeRepository.updateChecklistStatus(targetEmployeeId, itemId, normalizedStatus, dto.getRemarks());
-        if (updated == 0) {
-            throw new InvalidRequestException("Unable to update checklist item");
-        }
-
+        // 9. Record checklist update audit
         Map<String, Object> details = new LinkedHashMap<>();
+
         details.put("employeeId", targetEmployeeId);
         details.put("templateId", item.getTemplateId());
-        details.put("lifecycleType", item.getLifecycleType());
+        details.put("lifecycleType", lifecycleType);
         details.put("status", normalizedStatus);
 
         auditLogRepository.record(
@@ -223,33 +327,98 @@ public class EmployeeService {
                 toJson(details)
         );
 
-        return employeeRepository.findChecklistItem(targetEmployeeId, itemId)
-                .orElseThrow(() -> new InvalidRequestException("Checklist item not found after update"));
+        // 10. Return updated checklist
+        return employeeRepository
+                .findChecklistItem(targetEmployeeId, itemId)
+                .orElseThrow(() -> new InvalidRequestException(
+                        "Checklist item not found after update"));
     }
 
-    @Transactional
-    public EmployeeResponseDTO offboardEmployee(long actorUserId, long targetEmployeeId, String reason) {
-        if (!employeeRepository.existsById(targetEmployeeId)) {
-            throw new ResourceNotFoundException("Employee not found: " + targetEmployeeId);
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public EmployeeResponseDTO offboardEmployee(
+            long actorUserId,
+            long targetEmployeeId,
+            String reason) {
+
+        // 1. Verify authorization
+        if (!employeeRepository.hasAnyRole(actorUserId, "HR", "ADMIN")) {
+            throw new UnAuthorisedException(
+                    "Only HR or Admin can initiate offboarding");
         }
 
-        String note = (reason == null || reason.isBlank()) ? "Offboarding initiated" : reason.trim();
+        if (employeeRepository.isUserOwnerOfEmployee(
+                actorUserId, targetEmployeeId)) {
+            throw new UnAuthorisedException(
+                    "You cannot offboard yourself");
+        }
 
-        employeeRepository.updateEmploymentStatus(targetEmployeeId, "OFFBOARDED");
-        employeeRepository.seedChecklistFromTemplates(targetEmployeeId, "OFFBOARDING", null);
-        employeeRepository.reverseOpenOnboardingItems(targetEmployeeId, note);
-        employeeRepository.deactivateUser(targetEmployeeId);
+        // 2. Retrieve employee
+        employeeRepository.lockEmployee(targetEmployeeId);
 
-        auditLogRepository.record(
-                actorUserId,
-                "EMPLOYEE_OFFBOARD",
-                "EMPLOYEE",
+        EmployeeResponseDTO employee = employeeRepository
+                .findById(targetEmployeeId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Employee not found"));
+
+        // 3. Validate current employment status
+        String status = employee.getEmploymentStatus();
+
+        if (!"ACTIVE".equalsIgnoreCase(status)
+                && !"ONBOARDING".equalsIgnoreCase(status)) {
+
+            throw new InvalidRequestException(
+                    "Employee is not eligible for offboarding");
+        }
+
+        String note = (reason == null || reason.isBlank())
+                ? "Offboarding initiated"
+                : reason.trim();
+
+        // 4. Generate offboarding checklist
+        employeeRepository.seedChecklistFromTemplates(
                 targetEmployeeId,
-                toJson(Map.of("reason", note, "employmentStatus", "OFFBOARDED"))
+                "OFFBOARDING",
+                null
         );
 
+        boolean hasMandatoryTasks =
+                employeeRepository.findChecklistByEmployeeId(targetEmployeeId)
+                        .stream()
+                        .anyMatch(task ->
+                                "OFFBOARDING".equalsIgnoreCase(
+                                        task.getLifecycleType())
+                                        && task.isMandatory());
+
+        if (!hasMandatoryTasks) {
+            throw new InvalidRequestException(
+                    "Offboarding checklist templates are not configured");
+        }
+
+        // 5. Reverse incomplete onboarding tasks
+        employeeRepository.reverseOpenOnboardingItems(
+                targetEmployeeId, note);
+
+        // 6. Initiate offboarding
+        employeeRepository.updateEmploymentStatus(
+                targetEmployeeId, "OFFBOARDING");
+
+        // 7. Record audit log
+        auditLogRepository.record(
+                actorUserId,
+                "EMPLOYEE_OFFBOARDING_INITIATED",
+                "EMPLOYEE",
+                targetEmployeeId,
+                toJson(Map.of(
+                        "reason", note,
+                        "employmentStatus", "OFFBOARDING"
+                ))
+        );
+
+        // 8. Return updated employee
         return employeeRepository.findById(targetEmployeeId)
-                .orElseThrow(() -> new InvalidRequestException("Employee not found after offboarding"));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Employee not found after update"));
     }
 
     private EmployeeFullDetailDTO buildFullDetail(long actorUserId, EmployeeResponseDTO employee, Integer year) {
@@ -281,6 +450,18 @@ public class EmployeeService {
                 directReports,
                 auditLogs
         );
+    }
+    public List<Map<String, Object>> getOnboardingQueue(
+            long actorUserId) {
+
+        if (!employeeRepository.hasAnyRole(
+                actorUserId, "HR", "ADMIN")) {
+
+            throw new UnAuthorisedException(
+                    "Only HR or Admin can access onboarding tasks");
+        }
+
+        return employeeRepository.findOnboardingQueue();
     }
 
     private void authorizeEmployeeRead(long actorUserId, long targetEmployeeId) {

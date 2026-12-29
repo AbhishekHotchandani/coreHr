@@ -6,6 +6,7 @@ import "../styles/HrDashboard.css";
 const PAGE_SIZE = 5;
 const EXPENSE_ESCALATION_THRESHOLD = 25000;
 const PENDING_APPROVAL_STATUSES = [
+  "MANAGER_APPROVED",
   "PENDING",
   "PENDING_MANAGER",
   "PENDING_HR",
@@ -374,8 +375,7 @@ const HrDashboard = ({
   onReviewApproval,
   onToggleOnboardingTask,
   onAddOnboardingTask,
-  onFinalizeOffboarding,
-  onRejectOffboarding,
+  onInitiateOffboarding,
   onUpdateSalary,
   onDownloadPayslip,
 }) => {
@@ -385,15 +385,21 @@ const HrDashboard = ({
   const displayName = hrUser.full_name?.trim() || "HR Admin";
   const todayIso = toLocalIsoDate();
 
-  const employees = useMemo(
-    () =>
-      Array.isArray(safeData.employees)
-        ? safeData.employees
-        : Array.isArray(safeData.teamMembers)
-        ? safeData.teamMembers
-        : [],
-    [safeData]
-  );
+  const employees = useMemo(() => {
+    const rows = Array.isArray(safeData.employees)
+      ? safeData.employees
+      : Array.isArray(safeData.teamMembers)
+      ? safeData.teamMembers
+      : [];
+
+    return rows.map((row) => ({
+      ...row,
+      full_name: row.full_name ?? row.fullName,
+      department_name: row.department_name ?? row.departmentName,
+      employment_status: row.employment_status ?? row.employmentStatus ?? row.presence_status,
+      presence_status: row.employment_status ?? row.employmentStatus ?? row.presence_status,
+    }));
+  }, [safeData]);
 
   // HR's own payslips
   const myPayslips = useMemo(
@@ -461,9 +467,7 @@ const HrDashboard = ({
   // Optimistic / session mutations
   const [createdAccounts, setCreatedAccounts] = useState([]);
   const [approvalOverrides, setApprovalOverrides] = useState({});
-  const [onboardingOverrides, setOnboardingOverrides] = useState({});
   const [addedOnboardingTasks, setAddedOnboardingTasks] = useState([]);
-  const [offboardingOverrides, setOffboardingOverrides] = useState({});
   const [salaryOverrides, setSalaryOverrides] = useState({});
   const [bannerMsg, setBannerMsg] = useState("");
   const [formError, setFormError] = useState("");
@@ -610,9 +614,7 @@ const HrDashboard = ({
 
   const onboardingQueue = useMemo(() => {
     const base = Array.isArray(safeData.onboardingQueue) ? safeData.onboardingQueue : [];
-    const merged = [...addedOnboardingTasks, ...base].map((r) =>
-      onboardingOverrides[r.id] ? { ...r, ...onboardingOverrides[r.id] } : r
-    );
+    const merged = [...addedOnboardingTasks, ...base];
     const q = onboardingSearch.trim().toLowerCase();
     return q
       ? merged.filter((r) =>
@@ -623,24 +625,22 @@ const HrDashboard = ({
             .includes(q)
         )
       : merged;
-  }, [safeData, addedOnboardingTasks, onboardingOverrides, onboardingSearch]);
+  }, [safeData, addedOnboardingTasks, onboardingSearch]);
 
   const offboardingQueue = useMemo(() => {
     const base = Array.isArray(safeData.offboardingQueue) ? safeData.offboardingQueue : [];
-    const merged = base.map((r) =>
-      offboardingOverrides[r.id] ? { ...r, ...offboardingOverrides[r.id] } : r
-    );
+    const merged = base;
     const q = offboardingSearch.trim().toLowerCase();
     return q
       ? merged.filter((r) =>
-          [r.employee_name, r.department_name, r.reason_category, r.status]
+          [r.employee_name, r.department_name, r.task_name, r.status]
             .filter(Boolean)
             .join(" ")
             .toLowerCase()
             .includes(q)
         )
       : merged;
-  }, [safeData, offboardingOverrides, offboardingSearch]);
+  }, [safeData, offboardingSearch]);
 
   const calendarEvents = useMemo(() => {
     if (Array.isArray(safeData.teamCalendarEvents)) return safeData.teamCalendarEvents;
@@ -704,30 +704,28 @@ const HrDashboard = ({
       setFormError("Provide a reason when rejecting a request.");
       return;
     }
-    const isEscalatedExpense =
-      item.__kind === "expense" &&
-      (Number(item.amount) > EXPENSE_ESCALATION_THRESHOLD || Boolean(item.requires_hr_escalation));
-    const nextStatus =
-      decision === "REJECT"
-        ? "REJECTED"
-        : isEscalatedExpense
-        ? "HR_APPROVED"
-        : item.__kind === "resignation"
-        ? "FINALIZED"
-        : "APPROVED";
-
     try {
       setIsSubmitting(true);
-      if (typeof onReviewApproval === "function") {
-        await onReviewApproval({
-          type: item.__kind,
-          id: item.id,
-          decision,
-          next_status: nextStatus,
-          remarks: reviewRemarks.trim() || null,
-        });
+
+      if (typeof onReviewApproval !== "function") {
+        throw new Error("Approval API is not connected.");
       }
-      setApprovalOverrides((prev) => ({ ...prev, [item.__key]: { status: nextStatus } }));
+
+      const updated = await onReviewApproval({
+        type: item.__kind,
+        id: item.id,
+        decision,
+        remarks: reviewRemarks.trim() || null,
+      });
+
+      if (!updated?.status) {
+        throw new Error("The server did not return an approval status.");
+      }
+
+      setApprovalOverrides((prev) => ({
+        ...prev,
+        [item.__key]: { status: updated.status },
+      }));
       setBannerMsg(decision === "REJECT" ? "Request rejected." : "Request approved.");
       setActiveModal(null);
       setReviewTarget(null);
@@ -739,10 +737,48 @@ const HrDashboard = ({
   };
 
   const handleToggleOnboarding = async (row) => {
-    const nextStatus = String(row.status || "").toUpperCase() === "COMPLETED" ? "PENDING" : "COMPLETED";
-    setOnboardingOverrides((prev) => ({ ...prev, [row.id]: { status: nextStatus } }));
-    if (typeof onToggleOnboardingTask === "function") {
-      await onToggleOnboardingTask(row.id, nextStatus);
+    const nextStatus =
+      String(row.status || "").toUpperCase() === "COMPLETED"
+        ? "PENDING"
+        : "COMPLETED";
+
+    try {
+      setIsSubmitting(true);
+
+      if (typeof onToggleOnboardingTask !== "function") {
+        throw new Error("Checklist API is not connected.");
+      }
+
+      await onToggleOnboardingTask(row, nextStatus, scope);
+      setBannerMsg(
+        nextStatus === "COMPLETED"
+          ? "Checklist task completed successfully."
+          : "Checklist task reopened successfully."
+      );
+    } catch (err) {
+      setBannerMsg(err.message || "Failed to update checklist task.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleOffboard = async (employee) => {
+    const reason = window.prompt("Enter the reason for offboarding:");
+    if (!reason?.trim()) return;
+
+    try {
+      setIsSubmitting(true);
+
+      if (typeof onInitiateOffboarding !== "function") {
+        throw new Error("Offboarding API is not connected.");
+      }
+
+      await onInitiateOffboarding(employee.id, reason.trim(), scope);
+      setBannerMsg("Offboarding initiated successfully.");
+    } catch (err) {
+      setBannerMsg(err.message || "Failed to initiate offboarding.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -759,10 +795,15 @@ const HrDashboard = ({
     };
     setIsSubmitting(true);
     try {
-      if (typeof onAddOnboardingTask === "function") await onAddOnboardingTask(task);
+      if (typeof onAddOnboardingTask !== "function") {
+        throw new Error("Custom onboarding task API is not connected.");
+      }
+      await onAddOnboardingTask(task);
       setAddedOnboardingTasks((prev) => [task, ...prev]);
       setBannerMsg(`Added onboarding task for ${task.employee_name}.`);
       setActiveModal(null);
+    } catch (err) {
+      setBannerMsg(err.message || "Unable to add task.");
     } finally {
       setIsSubmitting(false);
     }
@@ -827,6 +868,13 @@ const HrDashboard = ({
                         ? `${item.category || "Expense"} · ${formatCurrency(item.amount)}`
                         : `Exit · LWD ${formatShortDate(item.requested_last_working_day)}`}
                     </div>
+                    {item.__kind === "leave" && item.teamConflict && (
+                      <div className="text-xs">
+                        <span className="badge badge-warning">
+                          Team overlap: {item.teamConflictCount}
+                        </span>
+                      </div>
+                    )}
                     {escalates && <span className="hr-escalation-pill">&gt; ₹25,000 HR</span>}
                   </td>
                   <td className="cell-center">
@@ -917,6 +965,20 @@ const HrDashboard = ({
                     >
                       Inspect
                     </button>
+                    {Number.isInteger(Number(emp.id)) &&
+                      Number(emp.id) > 0 &&
+                      ["ACTIVE", "ONBOARDING"].includes(
+                        String(emp.employment_status ?? emp.presence_status ?? "").toUpperCase()
+                      ) && (
+                        <button
+                          type="button"
+                          className="btn btn-danger-outline btn-sm"
+                          disabled={isSubmitting}
+                          onClick={() => handleOffboard(emp)}
+                        >
+                          Offboard
+                        </button>
+                      )}
                   </div>
                 </td>
               </tr>
@@ -1117,8 +1179,8 @@ const HrDashboard = ({
     </div>
   );
 
-  const renderOnboardingTable = (rows) => {
-    if (rows.length === 0) return <div className="empty-state">No onboarding tasks found.</div>;
+  const renderOnboardingTable = (rows, emptyLabel = "No onboarding tasks found.") => {
+    if (rows.length === 0) return <div className="empty-state">{emptyLabel}</div>;
     return (
       <div className="table-wrap">
         <table className="data-table">
@@ -1142,14 +1204,14 @@ const HrDashboard = ({
                   <td className="cell-nowrap">{row.due || "—"}</td>
                   <td>
                     <div className="hr-progress-track">
-                      <div className="hr-progress-fill" style={{ width: `${done ? 100 : row.progress ?? 40}%` }} />
+                      <div className="hr-progress-fill" style={{ width: `${done ? 100 : row.progress ?? 0}%` }} />
                     </div>
                   </td>
                   <td className="cell-center">
                     <span className={`badge ${getStatusBadgeClass(row.status)}`}>{row.status || "PENDING"}</span>
                   </td>
                   <td className="cell-right">
-                    <button type="button" className="btn btn-outline btn-sm" onClick={() => handleToggleOnboarding(row)}>
+                    <button type="button" className="btn btn-outline btn-sm" disabled={isSubmitting} onClick={() => handleToggleOnboarding(row)}>
                       {done ? "Reopen" : "Complete"}
                     </button>
                   </td>
@@ -1162,67 +1224,8 @@ const HrDashboard = ({
     );
   };
 
-  const renderOffboardingTable = (rows) => {
-    if (rows.length === 0) return <div className="empty-state">No offboarding requests found.</div>;
-    return (
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Employee</th>
-              <th>Reason</th>
-              <th>Requested LWD</th>
-              <th className="cell-center">Status</th>
-              <th className="cell-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const closed = ["FINALIZED", "REJECTED"].includes(String(row.status || "").toUpperCase());
-              return (
-                <tr key={row.id}>
-                  <td className="font-semibold">{row.employee_name}</td>
-                  <td>{row.reason_category || "Separation"}</td>
-                  <td className="cell-nowrap">{formatShortDate(row.requested_last_working_day)}</td>
-                  <td className="cell-center">
-                    <span className={`badge ${getStatusBadgeClass(row.status)}`}>{row.status}</span>
-                  </td>
-                  <td className="cell-right">
-                    {closed ? (
-                      <span className="text-xs text-muted">Closed</span>
-                    ) : (
-                      <div className="hr-row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-sm hr-btn-approve"
-                          onClick={async () => {
-                            setOffboardingOverrides((p) => ({ ...p, [row.id]: { status: "FINALIZED" } }));
-                            if (typeof onFinalizeOffboarding === "function") await onFinalizeOffboarding(row.id);
-                          }}
-                        >
-                          Finalize Exit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-danger-outline btn-sm"
-                          onClick={async () => {
-                            setOffboardingOverrides((p) => ({ ...p, [row.id]: { status: "REJECTED" } }));
-                            if (typeof onRejectOffboarding === "function") await onRejectOffboarding(row.id);
-                          }}
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    );
-  };
+  const renderOffboardingTable = (rows) =>
+    renderOnboardingTable(rows, "No offboarding tasks found.");
 
   const renderTreeNode = (node) => {
     const hasChildren = node.__children && node.__children.length > 0;
@@ -1500,7 +1503,7 @@ const HrDashboard = ({
                           <div className="flex-col gap-md">
                             <div className="hr-toolbar">
                               <input type="search" className="form-input hr-search-input" placeholder="Search onboarding..." value={onboardingSearch} onChange={(e) => setOnboardingSearch(e.target.value)} />
-                              <button type="button" className="btn btn-primary btn-sm" onClick={() => { setTaskForm({ employee_name: "", task_name: "", due: "" }); setActiveModal("add_task"); }}>+ Add Task</button>
+                              {typeof onAddOnboardingTask === "function" && (<button type="button" className="btn btn-primary btn-sm" onClick={() => { setTaskForm({ employee_name: "", task_name: "", due: "" }); setActiveModal("add_task"); }}>+ Add Task</button>)}
                             </div>
                             <div className="card">
                               {renderOnboardingTable(onboardingPagination.items)}
@@ -1579,7 +1582,7 @@ const HrDashboard = ({
                 <div className="card">
                   <div className="card-header">
                     <h3 className="card-title">Onboarding</h3>
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => { setTaskForm({ employee_name: "", task_name: "", due: "" }); setActiveModal("add_task"); }}>+ Add Task</button>
+                    {typeof onAddOnboardingTask === "function" && (<button type="button" className="btn btn-primary btn-sm" onClick={() => { setTaskForm({ employee_name: "", task_name: "", due: "" }); setActiveModal("add_task"); }}>+ Add Task</button>)}
                   </div>
                   {renderOnboardingTable(onboardingPagination.items)}
                   <Pagination {...onboardingPagination} onPageChange={setOnboardingPage} />

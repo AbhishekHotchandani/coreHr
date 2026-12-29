@@ -28,6 +28,28 @@ public class EmployeeController {
     private final EmployeeService employeeService;
     private final AuthService authService;
 
+    @GetMapping("/onboarding")
+    @PreAuthorize("hasAnyRole('HR','ADMIN')")
+    public ResponseEntity<List<Map<String, Object>>> getOnboardingQueue(
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        long actorUserId = authService.getCurrentUserId(userDetails);
+
+        return ResponseEntity.ok(
+                employeeService.getOnboardingQueue(actorUserId)
+        );
+    }
+    @GetMapping("/offboarding")
+    @PreAuthorize("hasAnyRole('HR','ADMIN')")
+    public ResponseEntity<List<Map<String, Object>>> getOffboardingQueue(
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        long actorUserId = authService.getCurrentUserId(userDetails);
+
+        return ResponseEntity.ok(
+                employeeService.getOffboardingQueue(actorUserId)
+        );
+    }
     @GetMapping("/me")
     public ResponseEntity<EmployeeResponseDTO> getMyProfile(
             @AuthenticationPrincipal UserDetails userDetails) {
