@@ -376,6 +376,7 @@ const HrDashboard = ({
   onToggleOnboardingTask,
   onAddOnboardingTask,
   onInitiateOffboarding,
+  onRecordReimbursement,
   onUpdateSalary,
   onDownloadPayslip,
 }) => {
@@ -781,6 +782,60 @@ const HrDashboard = ({
       setIsSubmitting(false);
     }
   };
+  const handleReimburse = async (claim) => {
+  if (String(claim.status).toUpperCase() !== "APPROVED") {
+    return;
+  }
+
+  const paymentReference = window.prompt(
+    "Enter the reference of the actual completed payment:"
+  );
+
+  if (!paymentReference?.trim()) return;
+
+  const paymentDate = window.prompt(
+    "Enter the actual payment date (YYYY-MM-DD):",
+    toLocalIsoDate()
+  );
+
+  if (!paymentDate?.trim()) return;
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate.trim())) {
+    setBannerMsg("Enter the payment date as YYYY-MM-DD.");
+    return;
+  }
+
+  const confirmed = window.confirm(
+    `Confirm that ${formatCurrency(claim.amount)} has already been paid. This records the payment; it does not transfer money.`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setIsSubmitting(true);
+
+    if (typeof onRecordReimbursement !== "function") {
+      throw new Error("Reimbursement API is not connected.");
+    }
+
+    await onRecordReimbursement(
+      claim.id,
+      paymentDate.trim(),
+      paymentReference.trim(),
+      scope
+    );
+
+    setBannerMsg(
+      "Reimbursement payment recorded successfully."
+    );
+  } catch (err) {
+    setBannerMsg(
+      err.message || "Unable to record reimbursement."
+    );
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   const handleAddTaskSubmit = async (e) => {
     e.preventDefault();
@@ -1226,6 +1281,125 @@ const HrDashboard = ({
 
   const renderOffboardingTable = (rows) =>
     renderOnboardingTable(rows, "No offboarding tasks found.");
+  const renderExpensePaymentsTable = (rows) => {
+  if (!rows.length) {
+    return (
+      <div className="empty-state">
+        No expense claims found.
+      </div>
+    );
+  }
+
+  return (
+    <div className="table-wrap">
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Expense</th>
+            <th className="cell-right">Amount</th>
+            <th>Receipt</th>
+            <th>Status</th>
+            <th>Payment Details</th>
+            <th className="cell-right">Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {rows.map((claim) => (
+            <tr key={claim.id}>
+              <td>
+                <div className="font-semibold">
+                  {claim.employee_name || "—"}
+                </div>
+
+                <div className="text-xs text-muted">
+                  {claim.department_name || "—"}
+                </div>
+              </td>
+
+              <td>
+                <div>{claim.category}</div>
+
+                <div className="text-xs text-muted">
+                  {formatShortDate(claim.expense_date)}
+                </div>
+
+                {claim.description && (
+                  <div className="text-xs text-muted">
+                    {claim.description}
+                  </div>
+                )}
+              </td>
+
+              <td className="cell-right">
+                {formatCurrency(claim.amount)}
+              </td>
+
+              <td>
+                {claim.receipt_url ? (
+                  <a
+                    href={claim.receipt_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    View Receipt
+                  </a>
+                ) : (
+                  "—"
+                )}
+              </td>
+
+              <td>
+                <span
+                  className={`badge ${getStatusBadgeClass(
+                    claim.status
+                  )}`}
+                >
+                  {claim.status}
+                </span>
+              </td>
+
+              <td>
+                {claim.payment_reference || "—"}
+
+                {claim.payment_date && (
+                  <div className="text-xs text-muted">
+                    {formatShortDate(claim.payment_date)}
+                  </div>
+                )}
+
+                {claim.paid_amount != null && (
+                  <div className="text-xs text-muted">
+                    {formatCurrency(claim.paid_amount)}
+                  </div>
+                )}
+              </td>
+
+              <td className="cell-right">
+                {String(claim.status).toUpperCase() ===
+                "APPROVED" ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={isSubmitting}
+                    onClick={() => handleReimburse(claim)}
+                  >
+                    Record Payment
+                  </button>
+                ) : (
+                  <span className="text-xs text-muted">
+                    —
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
 
   const renderTreeNode = (node) => {
     const hasChildren = node.__children && node.__children.length > 0;
@@ -1628,17 +1802,20 @@ const HrDashboard = ({
               )}
 
               {activeView === "expenses" && (
-                <div className="card">
-                  <div className="card-header"><h3 className="card-title">Expenses</h3></div>
-                  {renderApprovalsTable(unifiedApprovals.filter((r) => r.__kind === "expense"))}
-                </div>
-              )}
+  <div className="card">
+    <div className="card-header">
+      <h3 className="card-title">
+        Expenses
+      </h3>
+    </div>
 
-              {activeView === "hierarchy" && (
-                <div className="card card-padded">
-                  <div className="hr-tree-list">{renderTreeNode(hierarchyTree)}</div>
-                </div>
-              )}
+    {renderExpensePaymentsTable(
+      Array.isArray(safeData.expenseQueue)
+        ? safeData.expenseQueue
+        : []
+    )}
+  </div>
+)}
 
               {activeView === "profile" && (
                 <div className="card card-padded">
