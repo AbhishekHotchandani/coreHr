@@ -1,0 +1,1202 @@
+/* Global Landing Page Styles */
+
+.core-landing {
+    --core-primary: #173D68;
+    --core-blue: #24568A;
+    --core-bronze: #90572D;
+    --core-ivory: #F8F6EF;
+    --core-light-blue: #DCE8F1;
+    --core-border: #D8D5CA;
+
+    min-height: 100vh;
+
+    background: var(--core-ivory);
+    color: var(--core-primary);
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+.core-landing * {
+    box-sizing: border-box;
+}
+
+.core-landing button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.core-landing a {
+    text-decoration: none;
+}
+
+.core-container {
+    width: 86%;
+    max-width: 1300px;
+    margin: 0 auto;
+}
+
+.core-landing section {
+    scroll-margin-top: 100px;
+}
+
+html:has(.core-landing) {
+    scroll-behavior: smooth;
+}
+
+
+/* ==========================
+   Navbar
+========================== */
+
+.core-navbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    padding: 22px 7%;
+
+    background: rgba(248, 246, 239, 0.96);
+    backdrop-filter: blur(12px);
+
+    border-bottom: 1px solid var(--core-border);
+
+    animation: core-navbar-enter 0.7s ease both;
+}
+
+.core-brand,
+.core-brand span {
+    color: #24568A;
+
+    font-size: 32px;
+    font-weight: 750;
+    letter-spacing: -1.8px;
+}
+
+.core-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+}
+
+.core-nav-links > a {
+    position: relative;
+
+    color: var(--core-primary);
+
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.core-nav-links > a::after {
+    content: "";
+
+    position: absolute;
+    left: 0;
+    bottom: -6px;
+
+    height: 1px;
+    width: 0;
+
+    background: var(--core-blue);
+
+    transition: width 0.3s ease;
+}
+
+.core-nav-links > a:hover::after {
+    width: 100%;
+}
+
+.core-login-btn {
+    padding: 11px 20px;
+
+    background: transparent;
+    color: var(--core-blue);
+
+    border: 1px solid var(--core-blue);
+    border-radius: 4px;
+
+    font-size: 14px;
+    font-weight: 500;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+.core-login-btn:hover {
+    background: var(--core-blue);
+    color: white;
+}
+
+
+/* ==========================
+   Hero Section
+========================== */
+
+.core-hero {
+    display: flex;
+    align-items: center;
+
+    min-height: 70vh;
+
+    padding: 90px 0 65px;
+}
+
+.core-eyebrow {
+    color: var(--core-bronze);
+
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+
+    text-transform: uppercase;
+
+    margin-bottom: 28px;
+
+    animation: core-fade-up 0.8s ease both;
+}
+
+.core-headline {
+    margin: 0 0 28px;
+
+    font-family: Georgia, "Times New Roman", serif;
+
+    font-size: clamp(48px, 8vw, 110px);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.055em;
+
+    color: var(--core-primary);
+
+    animation: core-fade-up 0.9s 0.15s ease both;
+}
+
+.core-rotating-text {
+    display: block;
+
+    position: relative;
+    overflow: hidden;
+
+    height: 1.16em;
+
+    color: var(--core-bronze);
+    font-style: italic;
+
+    white-space: nowrap;
+}
+
+.core-rotating-text > span {
+    position: absolute;
+    left: 0;
+    top: 0;
+
+    opacity: 0;
+
+    animation: core-rotate-words 9s infinite;
+}
+
+.core-rotating-text > span:nth-child(2) {
+    animation-delay: 3s;
+}
+
+.core-rotating-text > span:nth-child(3) {
+    animation-delay: 6s;
+}
+
+.core-hero-description {
+    max-width: 590px;
+
+    font-size: 18px;
+    line-height: 1.85;
+
+    color: var(--core-primary);
+
+    margin: 0 0 32px;
+
+    animation: core-fade-up 0.8s 0.35s ease both;
+}
+
+.core-hero-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 24px;
+
+    animation: core-fade-up 0.8s 0.5s ease both;
+}
+
+
+/* ==========================
+   Buttons
+========================== */
+
+.core-primary-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 25px;
+
+    padding: 17px 25px;
+
+    background: var(--core-blue);
+    color: white;
+
+    border: none;
+    border-radius: 4px;
+
+    font-size: 15px;
+    font-weight: 500;
+
+    transition:
+        background 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+.core-primary-btn:hover {
+    background: #173D68;
+
+    box-shadow: 0 8px 25px rgba(23, 61, 104, 0.2);
+}
+
+.core-arrow {
+    font-size: 20px;
+
+    transition: transform 0.3s ease;
+}
+
+.core-primary-btn:hover .core-arrow,
+.core-final-btn:hover .core-arrow {
+    transform: translate(3px, -3px);
+}
+
+.core-secondary-link {
+    color: var(--core-primary);
+
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.core-secondary-link:hover {
+    text-decoration: underline;
+}
+
+
+/* ==========================
+   Approval Workflow
+========================== */
+
+.core-workflow-section {
+    padding: 0 0 50px;
+}
+
+.core-workflow {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+
+    max-width: 1000px;
+
+    margin: 0 auto;
+    padding: 35px 0;
+
+    border-top: 1px solid var(--core-border);
+    border-bottom: 1px solid var(--core-border);
+}
+
+.core-workflow-person {
+    flex: 1;
+
+    min-width: 0;
+
+    text-align: center;
+
+    color: var(--core-primary);
+}
+
+.core-avatar {
+    display: grid;
+    place-items: center;
+
+    margin: 0 auto 12px;
+
+    width: 48px;
+    height: 48px;
+
+    border-radius: 50%;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    background: var(--core-light-blue);
+    color: var(--core-primary);
+}
+
+.core-workflow-person strong {
+    display: block;
+
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.core-workflow-person small {
+    display: block;
+
+    font-size: 13px;
+
+    margin-top: 4px;
+
+    color: var(--core-primary);
+}
+
+.core-flow-line {
+    position: relative;
+
+    width: 90px;
+    height: 1px;
+
+    background: #9FBAD0;
+}
+
+.core-flow-line::after {
+    content: "";
+
+    position: absolute;
+    left: 0;
+    top: -3px;
+
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+
+    background: var(--core-blue);
+
+    animation: core-flow-move 2.8s linear infinite;
+}
+
+.core-flow-delay::after {
+    animation-delay: 1.4s;
+}
+
+
+/* ==========================
+   Section Typography
+========================== */
+
+.core-section-heading {
+    margin: 0 0 32px;
+
+    font-family: Georgia, "Times New Roman", serif;
+
+    font-size: clamp(36px, 4.5vw, 64px);
+    font-weight: 400;
+
+    letter-spacing: -0.045em;
+    line-height: 1.15;
+
+    color: var(--core-primary);
+}
+
+.core-section-heading em {
+    color: var(--core-bronze);
+    font-weight: 400;
+}
+
+
+/* ==========================
+   Features Section
+========================== */
+
+.core-features-section {
+    padding: 85px 0 100px;
+}
+
+.core-feature-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+
+    gap: 45px;
+    align-items: center;
+
+    padding: 29px 0;
+
+    border-top: 1px solid var(--core-border);
+}
+
+.core-feature-row:last-child {
+    border-bottom: 1px solid var(--core-border);
+}
+
+.core-feature-row h3 {
+    margin: 0;
+
+    font-family: Georgia, "Times New Roman", serif;
+
+    color: var(--core-primary);
+
+    font-size: clamp(23px, 3vw, 34px);
+    font-weight: 400;
+
+    letter-spacing: -0.035em;
+
+    transition: transform 0.3s ease;
+}
+
+.core-feature-row:hover h3 {
+    transform: translateX(7px);
+}
+
+.core-feature-row p {
+    margin: 0;
+
+    font-size: 17px;
+    line-height: 1.8;
+
+    color: var(--core-primary);
+}
+
+
+/* ==========================
+   Analytics Section
+========================== */
+
+.core-insights-section {
+    background: var(--core-light-blue);
+
+    padding: 100px 0;
+}
+
+.core-insights-layout {
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr;
+
+    align-items: center;
+
+    gap: 80px;
+}
+
+.core-insights-content p {
+    font-size: 17px;
+    line-height: 1.8;
+
+    color: var(--core-primary);
+
+    margin: 0;
+}
+
+.core-chart {
+    margin: 0;
+}
+
+.core-chart svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.core-chart-grid {
+    stroke: rgba(23, 61, 104, 0.15);
+    stroke-dasharray: 4 5;
+    stroke-width: 1;
+}
+
+.core-chart-area {
+    fill: rgba(36, 86, 138, 0.07);
+}
+
+.core-chart-line {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.core-chart-primary {
+    stroke: #24568A;
+    stroke-width: 3;
+}
+
+.core-chart-secondary {
+    stroke: #90572D;
+    stroke-width: 2;
+}
+
+.core-observe .core-chart-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+}
+
+.core-chart.core-visible .core-chart-line {
+    animation: core-draw-chart 2.2s ease forwards;
+}
+
+.core-chart-caption {
+    display: flex;
+    justify-content: space-between;
+
+    gap: 15px;
+
+    margin-top: 15px;
+
+    color: var(--core-primary);
+
+    font-size: 12px;
+}
+
+
+/* ==========================
+   Organizational Hierarchy
+========================== */
+
+.core-organization-section {
+    padding: 110px 0;
+}
+
+.core-organization-layout {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+
+    align-items: center;
+
+    gap: 70px;
+}
+
+.core-organization-content p {
+    font-size: 17px;
+    line-height: 1.85;
+
+    color: var(--core-primary);
+
+    margin: 0 0 16px;
+}
+
+.core-org-tree {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    width: 100%;
+}
+
+.core-org-manager,
+.core-org-person {
+    text-align: center;
+
+    color: var(--core-primary);
+}
+
+.core-org-manager strong,
+.core-org-person strong {
+    display: block;
+
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.core-org-manager small,
+.core-org-person small {
+    display: block;
+
+    color: var(--core-primary);
+
+    font-size: 13px;
+
+    margin-top: 5px;
+}
+
+.core-org-avatar {
+    display: grid;
+    place-items: center;
+
+    width: 54px;
+    height: 54px;
+
+    margin: 0 auto 12px;
+
+    border-radius: 50%;
+
+    background: var(--core-light-blue);
+    color: var(--core-blue);
+
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.core-org-connections {
+    width: 100%;
+    height: 55px;
+
+    display: block;
+
+    margin-top: 12px;
+}
+
+.core-org-connections path {
+    stroke: #24568A;
+    stroke-width: 1.2;
+    fill: none;
+}
+
+.core-observe .core-org-connections path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+}
+
+.core-org-tree.core-visible .core-org-connections path {
+    animation: core-draw-chart 1.2s ease forwards;
+}
+
+.core-org-children {
+    width: 100%;
+
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 15px;
+}
+
+.core-org-tree.core-visible .core-org-person {
+    animation:
+        core-fade-up
+        0.6s
+        var(--person-delay)
+        ease
+        both;
+}
+
+.core-org-person {
+    transition: transform 0.3s ease;
+}
+
+.core-org-person:hover {
+    transform: translateY(-5px);
+}
+
+.core-org-caption {
+    margin: 25px 0 0;
+
+    color: var(--core-primary);
+
+    font-size: 12px;
+}
+
+
+/* ==========================
+   Role Showcase
+========================== */
+
+.core-roles-section {
+    background: #EBE7DB;
+
+    padding: 100px 0;
+}
+
+.core-role-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+
+    align-items: center;
+
+    gap: 50px;
+
+    border-top: 1px solid #D2CABD;
+
+    padding: 35px 0;
+}
+
+.core-role-label {
+    display: block;
+
+    color: var(--core-bronze);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    letter-spacing: 1.5px;
+
+    margin-bottom: 12px;
+}
+
+.core-role-row h3 {
+    margin: 0;
+
+    font-family: Georgia, "Times New Roman", serif;
+
+    font-size: clamp(25px, 3vw, 36px);
+    font-weight: 400;
+
+    color: var(--core-primary);
+
+    letter-spacing: -0.035em;
+}
+
+.core-role-row p {
+    margin: 0;
+
+    color: var(--core-primary);
+
+    font-size: 17px;
+    line-height: 1.8;
+}
+
+
+/* ==========================
+   Final CTA
+========================== */
+
+.core-final-section {
+    background: var(--core-blue);
+    color: white;
+
+    text-align: center;
+
+    padding: 110px 0;
+}
+
+.core-final-section h2 {
+    font-family: Georgia, "Times New Roman", serif;
+
+    color: white;
+
+    font-size: clamp(45px, 7vw, 85px);
+    font-weight: 400;
+
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+
+    margin: 0 0 25px;
+}
+
+.core-final-section h2 em {
+    color: #F5DFC0;
+    font-weight: 400;
+}
+
+.core-final-section p {
+    margin: 0 0 30px;
+
+    font-size: 17px;
+
+    color: #FFFFFF;
+}
+
+.core-final-btn {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 25px;
+
+    background: var(--core-ivory);
+    color: var(--core-primary);
+
+    padding: 16px 25px;
+
+    border: none;
+    border-radius: 4px;
+
+    font-size: 15px;
+    font-weight: 500;
+
+    transition: background 0.3s ease;
+}
+
+.core-final-btn:hover {
+    background: #E4EAF0;
+}
+
+
+/* ==========================
+   Footer
+========================== */
+
+.core-footer {
+    background: var(--core-ivory);
+
+    padding: 28px 0;
+}
+
+.core-footer-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    flex-wrap: wrap;
+    gap: 15px;
+
+    color: var(--core-primary);
+
+    font-size: 13px;
+}
+
+.core-footer a {
+    color: var(--core-blue);
+}
+
+
+/* ==========================
+   Scroll Reveals
+========================== */
+
+.core-observe .core-reveal {
+    opacity: 0;
+
+    transform: translateY(28px);
+
+    transition:
+        opacity 0.8s ease,
+        transform 0.8s ease;
+
+    transition-delay: var(--reveal-delay, 0s);
+}
+
+.core-observe .core-reveal.core-visible {
+    opacity: 1;
+
+    transform: translateY(0);
+}
+
+
+/* ==========================
+   Animations
+========================== */
+
+@keyframes core-rotate-words {
+    0% {
+        opacity: 0;
+        transform: translateY(100%);
+    }
+
+    6%, 26% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    33%, 100% {
+        opacity: 0;
+        transform: translateY(-100%);
+    }
+}
+
+@keyframes core-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(25px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes core-navbar-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-15px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes core-flow-move {
+    0% {
+        left: 0;
+        opacity: 0;
+    }
+
+    20%, 80% {
+        opacity: 1;
+    }
+
+    100% {
+        left: calc(100% - 7px);
+        opacity: 0;
+    }
+}
+
+@keyframes core-draw-chart {
+    from {
+        stroke-dashoffset: 1;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+
+/* ==========================
+   Accessibility
+========================== */
+
+.core-landing button:focus-visible,
+.core-landing a:focus-visible {
+    outline: 3px solid var(--core-bronze);
+
+    outline-offset: 5px;
+}
+
+
+/* ==========================
+   Tablet Responsive Design
+========================== */
+
+@media (max-width: 1000px) {
+
+    .core-nav-links {
+        gap: 20px;
+    }
+
+    .core-insights-layout,
+    .core-organization-layout {
+        grid-template-columns: 1fr;
+
+        gap: 45px;
+    }
+
+    .core-insights-section,
+    .core-organization-section {
+        padding: 75px 0;
+    }
+
+    .core-hero {
+        min-height: auto;
+
+        padding: 90px 0 65px;
+    }
+
+    .core-org-tree {
+        max-width: 650px;
+
+        margin: 0 auto;
+    }
+}
+
+
+/* ==========================
+   Mobile Responsive Design
+========================== */
+
+@media (max-width: 600px) {
+
+    .core-container {
+        width: 90%;
+    }
+
+    .core-navbar {
+        padding: 18px 5%;
+    }
+
+    .core-brand,
+    .core-brand span {
+        font-size: 28px;
+    }
+
+    .core-nav-links > a {
+        display: none;
+    }
+
+    .core-login-btn {
+        font-size: 13px;
+
+        padding: 9px 15px;
+    }
+
+    .core-hero {
+        padding: 65px 0 45px;
+    }
+
+    .core-headline {
+        font-size: clamp(40px, 10vw, 60px);
+        letter-spacing: -0.05em;
+    }
+
+    .core-eyebrow {
+        font-size: 10px;
+        letter-spacing: 1.5px;
+    }
+
+    .core-hero-description {
+        font-size: 16px;
+    }
+
+    .core-primary-btn {
+        font-size: 14px;
+        padding: 14px 20px;
+    }
+
+    .core-hero-actions {
+        gap: 20px;
+    }
+
+    .core-avatar {
+        width: 40px;
+        height: 40px;
+    }
+
+    .core-workflow-person strong {
+        font-size: 12px;
+    }
+
+    .core-workflow-person small {
+        font-size: 10px;
+    }
+
+    .core-flow-line {
+        width: 20px;
+    }
+
+    .core-features-section,
+    .core-roles-section {
+        padding: 60px 0;
+    }
+
+    .core-feature-row,
+    .core-role-row {
+        grid-template-columns: 1fr;
+
+        gap: 12px;
+
+        padding: 23px 0;
+    }
+
+    .core-feature-row p,
+    .core-role-row p {
+        font-size: 15px;
+    }
+
+    .core-section-heading {
+        font-size: 38px;
+    }
+
+    .core-org-avatar {
+        width: 42px;
+        height: 42px;
+    }
+
+    .core-org-manager strong,
+    .core-org-person strong {
+        font-size: 12px;
+    }
+
+    .core-org-manager small,
+    .core-org-person small {
+        font-size: 11px;
+    }
+
+    .core-org-children {
+        gap: 8px;
+    }
+
+    .core-final-section {
+        padding: 75px 0;
+    }
+
+    .core-footer-content {
+        font-size: 11px;
+    }
+}
+
+
+/* ==========================
+   Reduced Motion
+========================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    html:has(.core-landing) {
+        scroll-behavior: auto;
+    }
+
+    .core-landing *,
+    .core-landing *::before,
+    .core-landing *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .core-rotating-text > span:first-child {
+        opacity: 1;
+    }
+
+    .core-rotating-text > span:not(:first-child) {
+        display: none;
+    }
+
+    .core-observe .core-reveal {
+        opacity: 1;
+        transform: none;
+    }
+
+    .core-chart-line,
+    .core-org-connections path {
+        stroke-dashoffset: 0 !important;
+    }
+
+    /* Improved Graph Drawing Animation */
+
+.core-observe .core-chart-line {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+}
+
+.core-chart.core-visible .core-chart-primary {
+    animation: core-draw-chart 3s 0.6s ease-in-out forwards;
+}
+
+.core-chart.core-visible .core-chart-secondary {
+    animation: core-draw-chart 3s 1s ease-in-out forwards;
+}
+
+/* Area below the graph */
+
+.core-observe .core-chart-area {
+    opacity: 0;
+}
+
+.core-chart.core-visible .core-chart-area {
+    animation: core-chart-area-reveal 1.2s 2.5s ease forwards;
+}
+
+@keyframes core-chart-area-reveal {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes core-draw-chart {
+    from {
+        stroke-dashoffset: 1;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .core-chart-line {
+        stroke-dashoffset: 0 !important;
+        animation: none !important;
+    }
+
+    .core-chart-area {
+        opacity: 1 !important;
+        animation: none !important;
+    }
+}
+}

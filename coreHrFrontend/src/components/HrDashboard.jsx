@@ -397,6 +397,11 @@ const HrDashboard = ({
       ...row,
       full_name: row.full_name ?? row.fullName,
       department_name: row.department_name ?? row.departmentName,
+      employee_code: row.employee_code ?? row.employeeCode,
+      manager_id: row.manager_id ?? row.managerId,
+      manager_name: row.manager_name ?? row.managerName,
+      department_id: row.department_id ?? row.departmentId,
+      joining_date: row.joining_date ?? row.joiningDate,
       employment_status: row.employment_status ?? row.employmentStatus ?? row.presence_status,
       presence_status: row.employment_status ?? row.employmentStatus ?? row.presence_status,
     }));
@@ -712,12 +717,15 @@ const HrDashboard = ({
         throw new Error("Approval API is not connected.");
       }
 
-      const updated = await onReviewApproval({
-        type: item.__kind,
-        id: item.id,
-        decision,
-        remarks: reviewRemarks.trim() || null,
-      });
+   const updated = await onReviewApproval({
+  type: item.__kind,
+  id: item.id,
+  decision,
+  expectedStatus: String(item.status || "")
+    .trim()
+    .toUpperCase(),
+  remarks: reviewRemarks.trim() || null,
+});
 
       if (!updated?.status) {
         throw new Error("The server did not return an approval status.");
@@ -878,13 +886,16 @@ const HrDashboard = ({
     };
     setIsSubmitting(true);
     try {
-      if (typeof onUpdateSalary === "function") {
-        await onUpdateSalary(editingSalary.id, updated);
+      if (typeof onUpdateSalary !== "function") {
+        throw new Error("Salary update API is not connected.");
       }
+      await onUpdateSalary(editingSalary.id, updated);
       setSalaryOverrides((prev) => ({ ...prev, [editingSalary.id]: updated }));
       setBannerMsg(`Updated salary for ${editingSalary.employee_name}.`);
       setEditingSalary(null);
       setActiveModal(null);
+    } catch (err) {
+      setBannerMsg(err.message || "Failed to update salary.");
     } finally {
       setIsSubmitting(false);
     }

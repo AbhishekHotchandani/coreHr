@@ -598,9 +598,21 @@ const ManagerDashboard = ({
     [safeData]
   );
   const teamMembers = useMemo(
-    () => (Array.isArray(safeData.teamMembers) ? safeData.teamMembers : []),
-    [safeData]
-  );
+  () =>
+    (Array.isArray(safeData.teamMembers)
+      ? safeData.teamMembers
+      : []
+    ).map((member) => ({
+      ...member,
+      full_name: member.full_name ?? member.fullName,
+      manager_id: member.manager_id ?? member.managerId,
+      employee_code: member.employee_code ?? member.employeeCode,
+      department_name: member.department_name ?? member.departmentName,
+      employment_status:
+        member.employment_status ?? member.employmentStatus,
+    })),
+  [safeData]
+);
   const teamActivity = useMemo(
     () => (Array.isArray(safeData.teamActivity) ? safeData.teamActivity : []),
     [safeData]

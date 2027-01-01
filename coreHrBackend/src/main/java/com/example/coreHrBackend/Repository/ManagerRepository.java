@@ -20,6 +20,78 @@ import java.util.Optional;
 public class ManagerRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    public List<Map<String, Object>> findHrPendingLeaveRequests(
+            long hrEmployeeId) {
+
+        String sql = """
+        SELECT
+            lr.id,
+            lr.employee_id AS employeeId,
+            e.full_name AS employeeName,
+            d.department_name AS departmentName,
+            lt.name AS leaveType,
+            lr.leave_type_id AS leaveTypeId,
+            lr.start_date AS startDate,
+            lr.end_date AS endDate,
+            lr.total_days AS totalDays,
+            lr.reason,
+            lr.status
+        FROM leave_requests lr
+        JOIN employees e ON e.id = lr.employee_id
+        LEFT JOIN departments d ON d.id = e.department_id
+        JOIN leave_types lt ON lt.id = lr.leave_type_id
+        WHERE lr.active_yn = TRUE
+          AND e.active_yn = TRUE
+          AND e.id <> ?
+          AND (
+              lr.status = 'MANAGER_APPROVED'
+              OR (
+                  lr.status = 'PENDING'
+                  AND e.manager_id = ?
+              )
+          )
+        ORDER BY lr.created_at DESC
+        """;
+
+        return jdbcTemplate.queryForList(
+                sql,
+                hrEmployeeId,
+                hrEmployeeId
+        );
+    }
+    public int updateHrLeaveStatus(
+            long leaveRequestId,
+            long hrEmployeeId,
+            String currentStatus,
+            String newStatus) {
+
+        String sql = """
+        UPDATE leave_requests lr
+        JOIN employees e ON e.id = lr.employee_id
+        SET lr.status = ?
+        WHERE lr.id = ?
+          AND lr.status = ?
+          AND lr.active_yn = TRUE
+          AND e.active_yn = TRUE
+          AND e.id <> ?
+          AND (
+              lr.status = 'MANAGER_APPROVED'
+              OR (
+                  lr.status = 'PENDING'
+                  AND e.manager_id = ?
+              )
+          )
+        """;
+
+        return jdbcTemplate.update(
+                sql,
+                newStatus,
+                leaveRequestId,
+                currentStatus,
+                hrEmployeeId,
+                hrEmployeeId
+        );
+    }
 
     public List<Map<String, Object>> findDirectReports(long managerEmployeeId) {
         String sql = """

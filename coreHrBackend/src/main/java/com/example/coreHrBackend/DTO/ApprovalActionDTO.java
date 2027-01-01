@@ -15,4 +15,5 @@ public class ApprovalActionDTO {
 
     private String action;   // APPROVED or REJECTED
     private String remarks;
+    private String expectedStatus;
 }
